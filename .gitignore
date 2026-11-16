@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+models/
+installers/
+drivers/
+scans/
+recordings/
+snapshots/
+audio_recordings/
+mocap_recordings/
+camera_mic_preset.json

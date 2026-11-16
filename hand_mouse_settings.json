@@ -1,0 +1,1008 @@
+{
+  "_help": [
+    "Hand Mouse Pro settings for Kinect v2 Studio. Save this file and reload in GUI after editing.",
+    "Gesture names: THUMBS_UP, THUMBS_DOWN, ROCK, SHAKA, THREE, BOTH_L, BOTH_POINT, BOTH_PEACE, SWIPE_LEFT, SWIPE_RIGHT."
+  ],
+  "mouse_hand": "right",
+  "far_mode": false,
+  "far_zoom": 2.5,
+  "swipe_distance": 1.4,
+  "ring_pinch_middle": true,
+  "laser_gain": 0.18,
+  "laser_color": "#ff2020",
+  "pen_color": "#ffd000",
+  "show_toasts": true,
+  "global": {
+    "THUMBS_UP": {
+      "label": "Volume up",
+      "keys": [
+        "volumeup"
+      ],
+      "repeat": true
+    },
+    "THUMBS_DOWN": {
+      "label": "Volume down",
+      "keys": [
+        "volumedown"
+      ],
+      "repeat": true
+    },
+    "ROCK": {
+      "label": "Mute",
+      "keys": [
+        "volumemute"
+      ]
+    },
+    "SHAKA": {
+      "label": "Start menu",
+      "keys": [
+        "win"
+      ]
+    },
+    "THREE": {
+      "label": "Play/Pause",
+      "keys": [
+        "playpause"
+      ]
+    },
+    "BOTH_L": {
+      "label": "Screenshot",
+      "keys": [
+        "win",
+        "shift",
+        "s"
+      ]
+    },
+    "BOTH_POINT": {
+      "label": "Task view",
+      "keys": [
+        "win",
+        "tab"
+      ]
+    },
+    "BOTH_PEACE": {
+      "label": "Show desktop",
+      "keys": [
+        "win",
+        "d"
+      ]
+    },
+    "SWIPE_LEFT": {
+      "label": "Next tab",
+      "keys": [
+        "ctrl",
+        "tab"
+      ]
+    },
+    "SWIPE_RIGHT": {
+      "label": "Previous tab",
+      "keys": [
+        "ctrl",
+        "shift",
+        "tab"
+      ]
+    }
+  },
+  "global_voice": {
+    "copy that": {
+      "label": "Copy",
+      "keys": [
+        "ctrl",
+        "c"
+      ]
+    },
+    "paste that": {
+      "label": "Paste",
+      "keys": [
+        "ctrl",
+        "v"
+      ]
+    },
+    "undo that": {
+      "label": "Undo",
+      "keys": [
+        "ctrl",
+        "z"
+      ]
+    },
+    "redo that": {
+      "label": "Redo",
+      "keys": [
+        "ctrl",
+        "y"
+      ]
+    },
+    "save file": {
+      "label": "Save",
+      "keys": [
+        "ctrl",
+        "s"
+      ]
+    },
+    "select all": {
+      "label": "Select All",
+      "keys": [
+        "ctrl",
+        "a"
+      ]
+    },
+    "close window": {
+      "label": "Close Window",
+      "keys": [
+        "alt",
+        "f4"
+      ]
+    },
+    "switch window": {
+      "label": "Switch Window",
+      "keys": [
+        "alt",
+        "tab"
+      ]
+    }
+  },
+  "presentation": {
+    "SWIPE_LEFT": {
+      "label": "Next slide",
+      "keys": [
+        "right"
+      ],
+      "do": "clear_ink"
+    },
+    "SWIPE_RIGHT": {
+      "label": "Previous slide",
+      "keys": [
+        "left"
+      ],
+      "do": "clear_ink"
+    },
+    "THUMBS_UP": {
+      "label": "Next slide",
+      "keys": [
+        "right"
+      ],
+      "do": "clear_ink"
+    },
+    "THUMBS_DOWN": {
+      "label": "Previous slide",
+      "keys": [
+        "left"
+      ],
+      "do": "clear_ink"
+    },
+    "THREE": {
+      "label": "Black screen",
+      "keys": [
+        "b"
+      ]
+    },
+    "ROCK": {
+      "label": "Clear drawings",
+      "do": "clear_ink"
+    },
+    "BOTH_PEACE": {
+      "label": "End slide show",
+      "keys": [
+        "esc"
+      ]
+    }
+  },
+  "profiles": [
+    {
+      "name": "PowerPoint",
+      "program": "powerpnt.exe",
+      "gestures": {
+        "BOTH_PEACE": {
+          "label": "Start slide show",
+          "keys": [
+            "f5"
+          ]
+        }
+      },
+      "voice_commands": {
+        "start slide show": {
+          "label": "Start Slide Show",
+          "keys": [
+            "f5"
+          ]
+        },
+        "next slide": {
+          "label": "Next Slide",
+          "keys": [
+            "right"
+          ]
+        },
+        "previous slide": {
+          "label": "Previous Slide",
+          "keys": [
+            "left"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Google Slides",
+      "title_contains": "google slides",
+      "gestures": {
+        "BOTH_PEACE": {
+          "label": "Start presenting",
+          "keys": [
+            "ctrl",
+            "f5"
+          ]
+        }
+      },
+      "voice_commands": {
+        "start presenting": {
+          "label": "Start Presenting",
+          "keys": [
+            "ctrl",
+            "f5"
+          ]
+        },
+        "next slide": {
+          "label": "Next Slide",
+          "keys": [
+            "right"
+          ]
+        },
+        "previous slide": {
+          "label": "Previous Slide",
+          "keys": [
+            "left"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Teams",
+      "program": [
+        "ms-teams.exe",
+        "teams.exe"
+      ],
+      "gestures": {
+        "ROCK": {
+          "label": "Mic mute",
+          "keys": [
+            "ctrl",
+            "shift",
+            "m"
+          ]
+        },
+        "SHAKA": {
+          "label": "Camera",
+          "keys": [
+            "ctrl",
+            "shift",
+            "o"
+          ]
+        },
+        "THREE": {
+          "label": "Raise hand",
+          "keys": [
+            "ctrl",
+            "shift",
+            "k"
+          ]
+        }
+      },
+      "voice_commands": {
+        "mute mic": {
+          "label": "Mic Mute",
+          "keys": [
+            "ctrl",
+            "shift",
+            "m"
+          ]
+        },
+        "toggle camera": {
+          "label": "Toggle Camera",
+          "keys": [
+            "ctrl",
+            "shift",
+            "o"
+          ]
+        },
+        "raise hand": {
+          "label": "Raise Hand",
+          "keys": [
+            "ctrl",
+            "shift",
+            "k"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Zoom",
+      "program": "zoom.exe",
+      "gestures": {
+        "ROCK": {
+          "label": "Mic mute",
+          "keys": [
+            "alt",
+            "a"
+          ]
+        },
+        "SHAKA": {
+          "label": "Camera",
+          "keys": [
+            "alt",
+            "v"
+          ]
+        },
+        "THREE": {
+          "label": "Raise hand",
+          "keys": [
+            "alt",
+            "y"
+          ]
+        }
+      },
+      "voice_commands": {
+        "mute mic": {
+          "label": "Mic Mute",
+          "keys": [
+            "alt",
+            "a"
+          ]
+        },
+        "toggle camera": {
+          "label": "Toggle Camera",
+          "keys": [
+            "alt",
+            "v"
+          ]
+        },
+        "raise hand": {
+          "label": "Raise Hand",
+          "keys": [
+            "alt",
+            "y"
+          ]
+        }
+      }
+    },
+    {
+      "name": "YouTube",
+      "title_contains": "youtube",
+      "gestures": {
+        "THREE": {
+          "label": "Play/Pause",
+          "keys": [
+            "k"
+          ]
+        },
+        "SWIPE_LEFT": {
+          "label": "Forward 10s",
+          "keys": [
+            "l"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Back 10s",
+          "keys": [
+            "j"
+          ]
+        },
+        "BOTH_PEACE": {
+          "label": "Full screen",
+          "keys": [
+            "f"
+          ]
+        }
+      },
+      "voice_commands": {
+        "play pause": {
+          "label": "Play / Pause",
+          "keys": [
+            "k"
+          ]
+        },
+        "skip forward": {
+          "label": "Forward 10s",
+          "keys": [
+            "l"
+          ]
+        },
+        "skip back": {
+          "label": "Back 10s",
+          "keys": [
+            "j"
+          ]
+        },
+        "full screen": {
+          "label": "Full Screen",
+          "keys": [
+            "f"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Spotify",
+      "program": "spotify.exe",
+      "gestures": {
+        "SWIPE_LEFT": {
+          "label": "Next song",
+          "keys": [
+            "nexttrack"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Previous song",
+          "keys": [
+            "prevtrack"
+          ]
+        }
+      },
+      "voice_commands": {
+        "next song": {
+          "label": "Next Song",
+          "keys": [
+            "nexttrack"
+          ]
+        },
+        "previous song": {
+          "label": "Previous Song",
+          "keys": [
+            "prevtrack"
+          ]
+        }
+      }
+    },
+    {
+      "name": "SolidWorks",
+      "program": "sldworks.exe",
+      "command_fist_modifier": [
+        "ctrl"
+      ],
+      "zoom_modifier": [],
+      "zoom_reverse": false,
+      "labels": {
+        "middle": "ROTATE",
+        "middle_mod": "PAN",
+        "left": "SELECT / DRAG",
+        "left_mod": "ADD TO SELECTION"
+      },
+      "gestures": {
+        "THUMBS_UP": {
+          "label": "Zoom to fit",
+          "keys": [
+            "f"
+          ]
+        },
+        "THUMBS_DOWN": {
+          "label": "Clear selection",
+          "keys": [
+            "esc"
+          ]
+        },
+        "ROCK": {
+          "label": "View selector",
+          "keys": [
+            "space"
+          ]
+        },
+        "SHAKA": {
+          "label": "Normal to",
+          "keys": [
+            "ctrl",
+            "8"
+          ]
+        },
+        "THREE": {
+          "label": "Isometric",
+          "keys": [
+            "ctrl",
+            "7"
+          ]
+        },
+        "BOTH_POINT": {
+          "label": "Front view",
+          "keys": [
+            "ctrl",
+            "1"
+          ]
+        },
+        "BOTH_L": {
+          "label": "Top view",
+          "keys": [
+            "ctrl",
+            "5"
+          ]
+        },
+        "BOTH_PEACE": {
+          "label": "Hide component",
+          "keys": [
+            "tab"
+          ]
+        },
+        "SWIPE_LEFT": {
+          "label": "Turn 90 left",
+          "keys": [
+            "shift",
+            "left"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Turn 90 right",
+          "keys": [
+            "shift",
+            "right"
+          ]
+        }
+      },
+      "voice_commands": {
+        "zoom to fit": {
+          "label": "Zoom to fit",
+          "keys": [
+            "f"
+          ]
+        },
+        "view selector": {
+          "label": "View selector",
+          "keys": [
+            "space"
+          ]
+        },
+        "normal to": {
+          "label": "Normal to",
+          "keys": [
+            "ctrl",
+            "8"
+          ]
+        },
+        "isometric view": {
+          "label": "Isometric view",
+          "keys": [
+            "ctrl",
+            "7"
+          ]
+        },
+        "front view": {
+          "label": "Front view",
+          "keys": [
+            "ctrl",
+            "1"
+          ]
+        },
+        "top view": {
+          "label": "Top view",
+          "keys": [
+            "ctrl",
+            "5"
+          ]
+        },
+        "right view": {
+          "label": "Right view",
+          "keys": [
+            "ctrl",
+            "4"
+          ]
+        },
+        "rebuild model": {
+          "label": "Rebuild",
+          "keys": [
+            "ctrl",
+            "b"
+          ]
+        },
+        "clear selection": {
+          "label": "Clear selection",
+          "keys": [
+            "esc"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bambu Studio",
+      "program": [
+        "bambu-studio.exe",
+        "bambustudio.exe"
+      ],
+      "title_contains": "bambu studio",
+      "labels": {
+        "middle": "PAN",
+        "left": "ROTATE / SELECT",
+        "left_mod": "MULTI-SELECT"
+      },
+      "gestures": {
+        "THUMBS_UP": {
+          "label": "Slice plate",
+          "keys": [
+            "ctrl",
+            "r"
+          ]
+        },
+        "THUMBS_DOWN": {
+          "label": "Undo",
+          "keys": [
+            "ctrl",
+            "z"
+          ]
+        },
+        "ROCK": {
+          "label": "Arrange all",
+          "keys": [
+            "a"
+          ]
+        },
+        "SHAKA": {
+          "label": "Prepare tab",
+          "keys": [
+            "ctrl",
+            "1"
+          ]
+        },
+        "THREE": {
+          "label": "Preview tab",
+          "keys": [
+            "ctrl",
+            "2"
+          ]
+        },
+        "BOTH_POINT": {
+          "label": "Front view",
+          "keys": [
+            "ctrl",
+            "1"
+          ]
+        },
+        "BOTH_L": {
+          "label": "Top view",
+          "keys": [
+            "ctrl",
+            "2"
+          ]
+        },
+        "BOTH_PEACE": {
+          "label": "Center camera",
+          "keys": [
+            "c"
+          ]
+        },
+        "SWIPE_LEFT": {
+          "label": "Rotate CCW",
+          "keys": [
+            "left"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Rotate CW",
+          "keys": [
+            "right"
+          ]
+        }
+      },
+      "voice_commands": {
+        "slice plate": {
+          "label": "Slice plate",
+          "keys": [
+            "ctrl",
+            "r"
+          ]
+        },
+        "prepare tab": {
+          "label": "Prepare tab",
+          "keys": [
+            "ctrl",
+            "1"
+          ]
+        },
+        "preview tab": {
+          "label": "Preview tab",
+          "keys": [
+            "ctrl",
+            "2"
+          ]
+        },
+        "arrange objects": {
+          "label": "Arrange all",
+          "keys": [
+            "a"
+          ]
+        },
+        "export g code": {
+          "label": "Export G-code",
+          "keys": [
+            "ctrl",
+            "g"
+          ]
+        },
+        "center view": {
+          "label": "Center view",
+          "keys": [
+            "c"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Excel",
+      "program": "excel.exe",
+      "gestures": {
+        "THUMBS_UP": {
+          "label": "AutoSum",
+          "keys": [
+            "alt",
+            "="
+          ]
+        },
+        "THUMBS_DOWN": {
+          "label": "Undo",
+          "keys": [
+            "ctrl",
+            "z"
+          ]
+        },
+        "ROCK": {
+          "label": "Toggle Filter",
+          "keys": [
+            "ctrl",
+            "shift",
+            "l"
+          ]
+        },
+        "SHAKA": {
+          "label": "Bold",
+          "keys": [
+            "ctrl",
+            "b"
+          ]
+        },
+        "THREE": {
+          "label": "Insert Chart",
+          "keys": [
+            "alt",
+            "f1"
+          ]
+        },
+        "SWIPE_LEFT": {
+          "label": "Next Sheet",
+          "keys": [
+            "ctrl",
+            "pagedown"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Prev Sheet",
+          "keys": [
+            "ctrl",
+            "pageup"
+          ]
+        }
+      },
+      "voice_commands": {
+        "auto sum": {
+          "label": "AutoSum",
+          "keys": [
+            "alt",
+            "="
+          ]
+        },
+        "insert chart": {
+          "label": "Insert Chart",
+          "keys": [
+            "alt",
+            "f1"
+          ]
+        },
+        "toggle filter": {
+          "label": "Toggle Filter",
+          "keys": [
+            "ctrl",
+            "shift",
+            "l"
+          ]
+        },
+        "next sheet": {
+          "label": "Next Sheet",
+          "keys": [
+            "ctrl",
+            "pagedown"
+          ]
+        },
+        "previous sheet": {
+          "label": "Prev Sheet",
+          "keys": [
+            "ctrl",
+            "pageup"
+          ]
+        },
+        "bold text": {
+          "label": "Bold",
+          "keys": [
+            "ctrl",
+            "b"
+          ]
+        },
+        "find cell": {
+          "label": "Find",
+          "keys": [
+            "ctrl",
+            "f"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Antigravity",
+      "program": "antigravity.exe",
+      "title_contains": "antigravity",
+      "gestures": {
+        "THUMBS_UP": {
+          "label": "Accept changes",
+          "keys": [
+            "alt",
+            "enter"
+          ]
+        },
+        "THUMBS_DOWN": {
+          "label": "Stop agent",
+          "keys": [
+            "esc"
+          ]
+        },
+        "ROCK": {
+          "label": "Toggle terminal",
+          "keys": [
+            "ctrl",
+            "`"
+          ]
+        },
+        "SHAKA": {
+          "label": "Agent chat",
+          "keys": [
+            "ctrl",
+            "l"
+          ]
+        },
+        "THREE": {
+          "label": "Save file",
+          "keys": [
+            "ctrl",
+            "s"
+          ]
+        },
+        "SWIPE_LEFT": {
+          "label": "Next editor",
+          "keys": [
+            "ctrl",
+            "pagedown"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Prev editor",
+          "keys": [
+            "ctrl",
+            "pageup"
+          ]
+        }
+      },
+      "voice_commands": {
+        "new chat": {
+          "label": "Agent Chat (Ctrl+L)",
+          "keys": [
+            "ctrl",
+            "l"
+          ]
+        },
+        "toggle terminal": {
+          "label": "Toggle Terminal",
+          "keys": [
+            "ctrl",
+            "`"
+          ]
+        },
+        "accept changes": {
+          "label": "Accept (Alt+Enter)",
+          "keys": [
+            "alt",
+            "enter"
+          ]
+        },
+        "stop agent": {
+          "label": "Stop Agent (Esc)",
+          "keys": [
+            "esc"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Web Browser",
+      "program": [
+        "chrome.exe",
+        "msedge.exe",
+        "firefox.exe"
+      ],
+      "gestures": {
+        "SWIPE_LEFT": {
+          "label": "Next tab",
+          "keys": [
+            "ctrl",
+            "tab"
+          ]
+        },
+        "SWIPE_RIGHT": {
+          "label": "Prev tab",
+          "keys": [
+            "ctrl",
+            "shift",
+            "tab"
+          ]
+        },
+        "BOTH_L": {
+          "label": "New tab",
+          "keys": [
+            "ctrl",
+            "t"
+          ]
+        },
+        "THUMBS_DOWN": {
+          "label": "Back",
+          "keys": [
+            "alt",
+            "left"
+          ]
+        }
+      },
+      "voice_commands": {
+        "new tab": {
+          "label": "New Tab",
+          "keys": [
+            "ctrl",
+            "t"
+          ]
+        },
+        "close tab": {
+          "label": "Close Tab",
+          "keys": [
+            "ctrl",
+            "w"
+          ]
+        },
+        "next tab": {
+          "label": "Next Tab",
+          "keys": [
+            "ctrl",
+            "tab"
+          ]
+        },
+        "previous tab": {
+          "label": "Previous Tab",
+          "keys": [
+            "ctrl",
+            "shift",
+            "tab"
+          ]
+        },
+        "refresh page": {
+          "label": "Refresh",
+          "keys": [
+            "ctrl",
+            "r"
+          ]
+        },
+        "go back": {
+          "label": "Back",
+          "keys": [
+            "alt",
+            "left"
+          ]
+        }
+      }
+    }
+  ],
+  "_known_profiles": [
+    "PowerPoint",
+    "Google Slides",
+    "Teams",
+    "Zoom",
+    "YouTube",
+    "Spotify",
+    "SolidWorks"
+  ]
+}
