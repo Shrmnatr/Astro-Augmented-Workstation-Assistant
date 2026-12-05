@@ -19,9 +19,9 @@ from app_paths import get_resource_dir
 BASE_DIR = get_resource_dir()
 ASTRO_IMG_PATH = os.path.join(BASE_DIR, "assets", "astro-bot.png")
 
-# Exact normalized eye boxes inside cropped assets/astro-bot.png (756x474)
-LEFT_EYE_NORM = (0.270, 0.545, 0.314, 0.695)
-RIGHT_EYE_NORM = (0.393, 0.548, 0.448, 0.698)
+# Exact normalized eye boxes inside cropped assets/astro-bot.png (479x223)
+LEFT_EYE_NORM = (0.436, 0.543, 0.463, 0.659)
+RIGHT_EYE_NORM = (0.534, 0.543, 0.562, 0.664)
 
 EXPRESSIONS = (
     "happy",
