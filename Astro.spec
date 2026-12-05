@@ -35,7 +35,9 @@ hiddenimports = [
     "PIL._tkinter_finder",
 ]
 
-for pkg in ("mediapipe", "vosk", "sounddevice", "pyrealsense2", "open3d"):
+hiddenimports += ["pyttsx3", "pyttsx3.drivers", "pyttsx3.drivers.sapi5", "win32com", "win32com.client", "pythoncom"]
+
+for pkg in ("mediapipe", "vosk", "sounddevice", "pyrealsense2", "open3d", "pyttsx3", "comtypes"):
     try:
         pkg_datas, pkg_bins, pkg_hidden = collect_all(pkg)
         datas += pkg_datas

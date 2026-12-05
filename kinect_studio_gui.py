@@ -4418,8 +4418,29 @@ def show_astro_splash(root: tk.Tk) -> bool:
     return launched["ok"]
 
 
+def _setup_frozen_logging():
+    """In the windowed .exe there is no console, so send all output/tracebacks to astro.log."""
+    if not getattr(sys, "frozen", False):
+        return
+    try:
+        log_f = open(os.path.join(WORKSPACE_DIR, "astro.log"), "w", encoding="utf-8", buffering=1)
+        sys.stdout = log_f
+        sys.stderr = log_f
+        import traceback
+
+        def _thread_hook(args):
+            traceback.print_exception(args.exc_type, args.exc_value, args.exc_traceback, file=log_f)
+
+        threading.excepthook = _thread_hook
+        print(f"[Astro] Started {datetime.now().isoformat()} | resources={RESOURCE_DIR} | data={WORKSPACE_DIR}")
+    except Exception:
+        pass
+
+
 def main():
+    _setup_frozen_logging()
     root = tk.Tk()
+    root.report_callback_exception = lambda *a: __import__("traceback").print_exception(*a)
     if "--no-splash" not in sys.argv:
         if not show_astro_splash(root):
             root.destroy()

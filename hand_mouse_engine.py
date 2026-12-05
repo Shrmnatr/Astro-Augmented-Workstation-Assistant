@@ -40,11 +40,11 @@ import numpy as np
 import pyautogui
 
 IS_WINDOWS = sys.platform.startswith("win")
-from app_paths import get_data_dir, get_writable_config_path
+from app_paths import get_data_dir, get_resource_dir, get_writable_config_path
 
 WORKSPACE_DIR = get_data_dir()
 SETTINGS_PATH = get_writable_config_path("hand_mouse_settings.json")
-MODEL_PATH = os.path.join(WORKSPACE_DIR, "models", "hand_landmarker.task")
+MODEL_PATH = os.path.join(get_resource_dir(), "models", "hand_landmarker.task")
 
 pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0
