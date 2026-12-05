@@ -13,6 +13,7 @@ datas = [
 binaries = []
 hiddenimports = [
     "app_paths",
+    "astro_assistant",
     "astro_bot_widget",
     "kinect_v2_core",
     "motion_tracker_hybrid",

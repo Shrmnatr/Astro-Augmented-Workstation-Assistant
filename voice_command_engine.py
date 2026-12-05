@@ -782,6 +782,8 @@ class KinectVoiceCommandEngine:
         self._last_trigger_action = ""
         self._wake_window_until = 0.0
         self._dictation_mode_until = 0.0
+        self._assistant_listen_until = 0.0
+        self._assistant_listen_cb: Optional[Callable[[str], None]] = None
         self._reload_grammar_requested = False
         self._phonetic_to_custom: Dict[str, str] = {}
 
@@ -889,6 +891,11 @@ class KinectVoiceCommandEngine:
     def request_grammar_reload(self):
         self.app_launcher.rebuild_index()
         self._reload_grammar_requested = True
+
+    def start_assistant_listen(self, callback: Callable[[str], None], timeout_sec: float = 12.0):
+        """Capture one unconstrained spoken sentence via Vosk and pass it to callback(text)."""
+        self._assistant_listen_cb = callback
+        self._assistant_listen_until = time.perf_counter() + max(3.0, timeout_sec)
 
     def feed_pcm16(self, pcm16_array: np.ndarray):
         if not self.enabled or not self.ready:
@@ -1099,6 +1106,28 @@ class KinectVoiceCommandEngine:
             if not self.enabled:
                 continue
 
+            # If in Free-Form Astro Assistant Listen Mode, decode unconstrained speech
+            if time.perf_counter() < self._assistant_listen_until and self._assistant_listen_cb is not None:
+                if rec_free.AcceptWaveform(data):
+                    res = json.loads(rec_free.Result())
+                    spoken_prompt = res.get("text", "").strip()
+                    if len(spoken_prompt) >= 2:
+                        cb = self._assistant_listen_cb
+                        self._assistant_listen_until = 0.0
+                        self._assistant_listen_cb = None
+                        self._play_confirm_beep()
+                        rec.Reset()
+                        rec_free.Reset()
+                        try:
+                            cb(spoken_prompt)
+                        except Exception:
+                            pass
+                else:
+                    part = json.loads(rec_free.PartialResult()).get("partial", "").strip()
+                    if part and self.on_partial is not None:
+                        self.on_partial(f'🎙️ Astro listening: "{part}..."')
+                continue
+
             # If in Free-Form Antigravity Dictation Mode, decode unconstrained speech
             if time.perf_counter() < self._dictation_mode_until:
                 if rec_free.AcceptWaveform(data):
@@ -1138,7 +1167,8 @@ class KinectVoiceCommandEngine:
 
 class StarkVoiceResponder:
     """
-    Non-blocking offline TTS & custom .WAV voice responder (Windows SAPI5 via pyttsx3).
+    Non-blocking TTS responder supporting ElevenLabs Neural Voice (PCM 24kHz)
+    with automatic fallback to offline Windows SAPI5 (pyttsx3) + custom .WAV.
     """
 
     def __init__(self):
@@ -1146,10 +1176,39 @@ class StarkVoiceResponder:
         self.voice_name: str = ""
         self.rate: int = 190
         self.custom_wake_wav: str = ""
+        self.use_elevenlabs: bool = True
+        self.elevenlabs_api_key: str = ""
+        self.elevenlabs_voice_id: str = ""
+        self.elevenlabs_model_id: str = "eleven_turbo_v2_5"
+        self.elevenlabs_stability: float = 0.45
+        self.elevenlabs_similarity: float = 0.80
+        self.on_speaking_state: Optional[Callable[[bool], None]] = None
         self._queue: "queue.Queue[Optional[str]]" = queue.Queue(maxsize=12)
         self._running = True
+        self._load_elevenlabs_settings()
         self._thread = threading.Thread(target=self._worker, daemon=True)
         self._thread.start()
+
+    def _load_elevenlabs_settings(self):
+        try:
+            from astro_assistant import load_assistant_settings
+
+            cfg = load_assistant_settings()
+            self.use_elevenlabs = bool(cfg.get("use_elevenlabs", True))
+            self.elevenlabs_api_key = str(cfg.get("elevenlabs_api_key", "") or "")
+            self.elevenlabs_voice_id = str(cfg.get("elevenlabs_voice_id", "") or "")
+            self.elevenlabs_model_id = str(cfg.get("elevenlabs_model_id", "eleven_turbo_v2_5") or "eleven_turbo_v2_5")
+            self.elevenlabs_stability = float(cfg.get("elevenlabs_stability", 0.45))
+            self.elevenlabs_similarity = float(cfg.get("elevenlabs_similarity", 0.80))
+        except Exception:
+            pass
+
+    def _notify_speaking(self, state: bool):
+        if self.on_speaking_state is not None:
+            try:
+                self.on_speaking_state(state)
+            except Exception:
+                pass
 
     @staticmethod
     def list_voices() -> List[str]:
@@ -1201,22 +1260,45 @@ class StarkVoiceResponder:
                 continue
             if txt is None:
                 break
-            if eng is None:
-                continue
-            try:
-                if self.voice_name and self.voice_name != last_voice:
-                    for v in eng.getProperty("voices"):
-                        if str(v.name) == self.voice_name:
-                            eng.setProperty("voice", v.id)
-                            last_voice = self.voice_name
-                            break
-                if self.rate != last_rate:
-                    eng.setProperty("rate", int(self.rate))
-                    last_rate = self.rate
-                eng.say(txt)
-                eng.runAndWait()
-            except Exception:
-                pass
+            self._notify_speaking(True)
+            spoke_eleven = False
+            if self.use_elevenlabs and self.elevenlabs_api_key.strip() and self.elevenlabs_voice_id.strip():
+                try:
+                    import numpy as np
+                    import sounddevice as sd
+                    from astro_assistant import synthesize_elevenlabs_pcm24k
+
+                    pcm = synthesize_elevenlabs_pcm24k(
+                        self.elevenlabs_api_key,
+                        self.elevenlabs_voice_id,
+                        txt,
+                        model_id=self.elevenlabs_model_id,
+                        stability=self.elevenlabs_stability,
+                        similarity_boost=self.elevenlabs_similarity,
+                    )
+                    if pcm:
+                        audio = np.frombuffer(pcm, dtype=np.int16)
+                        sd.play(audio, samplerate=24000, blocking=True)
+                        spoke_eleven = True
+                except Exception:
+                    spoke_eleven = False
+
+            if not spoke_eleven and eng is not None:
+                try:
+                    if self.voice_name and self.voice_name != last_voice:
+                        for v in eng.getProperty("voices"):
+                            if str(v.name) == self.voice_name:
+                                eng.setProperty("voice", v.id)
+                                last_voice = self.voice_name
+                                break
+                    if self.rate != last_rate:
+                        eng.setProperty("rate", int(self.rate))
+                        last_rate = self.rate
+                    eng.say(txt)
+                    eng.runAndWait()
+                except Exception:
+                    pass
+            self._notify_speaking(False)
 
     def stop(self):
         self._running = False

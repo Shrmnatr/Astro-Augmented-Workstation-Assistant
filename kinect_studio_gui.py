@@ -20,6 +20,7 @@ from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 from typing import Any, Dict, List, Optional, Tuple
 import wave
+import webbrowser
 
 import cv2
 import numpy as np
@@ -38,6 +39,13 @@ from hand_mouse_engine import (
     target_rect as hm_target_rect,
 )
 from astro_bot_widget import AstroBotCanvas
+from astro_assistant import (
+    AstroAssistant,
+    clone_elevenlabs_voice,
+    list_elevenlabs_voices,
+    load_assistant_settings,
+    save_assistant_settings,
+)
 from voice_command_engine import (
     VOICE_COMMANDS_HELP,
     KinectVoiceCommandEngine,
@@ -317,6 +325,11 @@ class KinectStudioGUI:
         self.voice_responder.enabled = bool(self.voice_reply_var.get())
         self.voice_responder.voice_name = self.voice_tts_name_var.get()
         self.voice_responder.custom_wake_wav = self.voice_custom_wav_var.get()
+        self.astro_assistant = AstroAssistant()
+        self.astro_speaking = False
+        self.astro_thinking = False
+        self._astro_dlg = None
+        self.voice_responder.on_speaking_state = lambda s: setattr(self, "astro_speaking", bool(s))
         voices = StarkVoiceResponder.list_voices()
         if hasattr(self, "tts_voice_combo") and voices:
             self.tts_voice_combo["values"] = voices
@@ -363,8 +376,8 @@ class KinectStudioGUI:
             height=32,
             bg="#15171B",
             bob_px=2.0,
-            is_active_fn=lambda: time.perf_counter() < self.voice_toast_until,
-            on_click=self._show_astro_help,
+            is_active_fn=lambda: self.astro_speaking or self.astro_thinking or (time.perf_counter() < self.voice_toast_until),
+            on_click=self._open_astro_assistant,
         ).pack(side=tk.LEFT, padx=(0, 6), pady=6)
 
         tk.Label(
@@ -378,7 +391,7 @@ class KinectStudioGUI:
         tk.Button(
             top_bar,
             text="💬 Ask Astro",
-            command=self._show_astro_help,
+            command=self._open_astro_assistant,
             bg="#1A1D23",
             fg="#4D8DFF",
             activebackground="#2563EB",
@@ -3170,6 +3183,349 @@ class KinectStudioGUI:
             "#4D8DFF",
         ).pack(side=tk.LEFT)
         self._make_action_btn(btn_row, "Got It", dlg.destroy, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
+
+    def _run_astro_action(self, act: Dict[str, Any]):
+        atype = str(act.get("type", "")).lower()
+        if atype == "open_url":
+            url = str(act.get("url", "")).strip()
+            if url:
+                self.root.after(0, lambda u=url: webbrowser.open(u))
+        elif atype == "open_app":
+            target = str(act.get("target", "")).strip()
+            if target and self.voice_engine is not None:
+                self.root.after(0, lambda t=target: self.voice_engine.app_launcher.resolve_and_launch(t))
+        elif atype == "set_reminder":
+            secs = max(1, int(act.get("seconds", 60)))
+            msg = str(act.get("message", "Reminder from Astro"))
+            def _fire():
+                if self.voice_responder is not None:
+                    self.voice_responder.speak(f"Reminder: {msg}")
+                messagebox.showinfo("Astro Reminder", msg, parent=self.root)
+            self.root.after(secs * 1000, _fire)
+        elif atype == "ws_command":
+            cmd = str(act.get("action", "")).lower()
+            def _exec():
+                if cmd == "hand_mouse_on" and self.hm_engine:
+                    self.hm_engine.set_active(True)
+                elif cmd == "hand_mouse_off" and self.hm_engine:
+                    self.hm_engine.set_active(False)
+                elif cmd == "take_snapshot":
+                    self._take_snapshot()
+                elif cmd == "start_3d_scan":
+                    self._start_3d_scan()
+                elif cmd.startswith("switch_tab_") and hasattr(self, "notebook"):
+                    key = cmd.replace("switch_tab_", "")
+                    for idx in range(self.notebook.index("end")):
+                        if key in self.notebook.tab(idx, "text").lower():
+                            self.notebook.select(idx)
+                            break
+            self.root.after(0, _exec)
+
+    def _open_astro_assistant(self):
+        if self._astro_dlg is not None:
+            try:
+                if self._astro_dlg.winfo_exists():
+                    self._astro_dlg.lift()
+                    self._astro_dlg.focus_force()
+                    return
+            except Exception:
+                pass
+
+        dlg = tk.Toplevel(self.root)
+        self._astro_dlg = dlg
+        dlg.title("Astro — Digital Assistant & ElevenLabs Voice")
+        dlg.configure(bg="#0B0C0E")
+        dlg.geometry("760x660")
+        dlg.transient(self.root)
+        ico_path = os.path.join(RESOURCE_DIR, "assets", "astro-bot.ico")
+        if os.path.exists(ico_path):
+            try:
+                dlg.iconbitmap(ico_path)
+            except Exception:
+                pass
+
+        cfg = load_assistant_settings()
+        outer = tk.Frame(dlg, bg="#15171B", highlightbackground="#2B2F36", highlightthickness=1, padx=14, pady=12)
+        outer.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        # Header with live AstroBotCanvas
+        hdr = tk.Frame(outer, bg="#15171B")
+        hdr.pack(fill=tk.X, pady=(0, 8))
+        bot = AstroBotCanvas(
+            hdr,
+            width=120,
+            height=78,
+            bg="#15171B",
+            bob_px=3.0,
+            is_active_fn=lambda: self.astro_speaking or self.astro_thinking,
+        )
+        bot.pack(side=tk.LEFT, padx=(0, 12))
+        hdr_info = tk.Frame(hdr, bg="#15171B")
+        hdr_info.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        tk.Label(hdr_info, text="ASTRO DIGITAL ASSISTANT", font=("Segoe UI", 13, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
+        status_var = tk.StringVar(value=f"Brain: {cfg.get('llm_provider','gemini').upper()}  |  Voice: {'ElevenLabs' if cfg.get('use_elevenlabs') and cfg.get('elevenlabs_voice_id') else 'Windows SAPI5'}")
+        tk.Label(hdr_info, textvariable=status_var, font=("Consolas", 8, "bold"), fg="#4D8DFF", bg="#15171B").pack(anchor="w", pady=(2, 0))
+        self._make_action_btn(hdr, "❓ Page Guide", self._show_astro_help, "#1A1D23", "#9AA1AB").pack(side=tk.RIGHT, padx=4)
+
+        nb = ttk.Notebook(outer)
+        nb.pack(fill=tk.BOTH, expand=True)
+
+        # ---- Tab 1: Chat & Voice Conversation ----
+        chat_tab = tk.Frame(nb, bg="#15171B", padx=10, pady=10)
+        nb.add(chat_tab, text="💬 Assistant Chat")
+
+        log = tk.Text(
+            chat_tab,
+            bg="#0B0C0E",
+            fg="#ECEEF0",
+            insertbackground="#FFFFFF",
+            font=("Segoe UI", 10),
+            wrap=tk.WORD,
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+            state=tk.DISABLED,
+        )
+        log.pack(fill=tk.BOTH, expand=True, pady=(0, 8))
+        log.tag_configure("user", foreground="#4D8DFF", font=("Segoe UI", 10, "bold"))
+        log.tag_configure("astro", foreground="#34D399", font=("Segoe UI", 10, "bold"))
+        log.tag_configure("meta", foreground="#9AA1AB", font=("Consolas", 8))
+
+        def _append(sender: str, text: str, tag: str = ""):
+            if not dlg.winfo_exists():
+                return
+            log.configure(state=tk.NORMAL)
+            if sender:
+                log.insert(tk.END, f"{sender}: ", tag)
+            log.insert(tk.END, f"{text}\n\n")
+            log.see(tk.END)
+            log.configure(state=tk.DISABLED)
+
+        for msg in self.astro_assistant.history:
+            _append("You" if msg["role"] == "user" else "Astro", msg["text"], "user" if msg["role"] == "user" else "astro")
+        if not self.astro_assistant.history:
+            _append("Astro", "Hey! I'm Astro. Ask me anything, have me open apps or URLs, take notes, set reminders, or control your workstation.", "astro")
+
+        input_row = tk.Frame(chat_tab, bg="#15171B")
+        input_row.pack(fill=tk.X)
+        prompt_var = tk.StringVar()
+        entry = tk.Entry(
+            input_row,
+            textvariable=prompt_var,
+            bg="#0B0C0E",
+            fg="#FFFFFF",
+            insertbackground="#FFFFFF",
+            font=("Segoe UI", 10),
+            relief=tk.FLAT,
+        )
+        entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7, padx=(0, 8))
+        entry.focus_set()
+
+        def _send_prompt(text_override: Optional[str] = None):
+            q = (text_override if text_override is not None else prompt_var.get()).strip()
+            if not q:
+                return
+            if text_override is None:
+                prompt_var.set("")
+            _append("You", q, "user")
+            self.astro_thinking = True
+            bot.set_expression("focused", 0.0)
+            status_var.set("Astro is thinking...")
+
+            def _worker():
+                try:
+                    reply, actions = self.astro_assistant.ask(q, on_action=self._run_astro_action)
+                    def _ui_ok():
+                        self.astro_thinking = False
+                        bot.set_expression("happy", 2.2)
+                        status_var.set("Ready")
+                        if dlg.winfo_exists():
+                            _append("Astro", reply, "astro")
+                            if actions:
+                                _append("", f"[Executed: {', '.join(str(a.get('type','action')) for a in actions)}]", "meta")
+                        if self.voice_responder is not None and reply:
+                            self.voice_responder.speak(reply)
+                    self.root.after(0, _ui_ok)
+                except Exception as exc:
+                    err_txt = str(exc)
+                    def _ui_err():
+                        self.astro_thinking = False
+                        bot.set_expression("surprised", 1.8)
+                        status_var.set("Error — check API key in Voice & Brain tab")
+                        if dlg.winfo_exists():
+                            _append("System", err_txt, "meta")
+                    self.root.after(0, _ui_err)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _talk_once():
+            if self.voice_engine is None or not self.voice_engine.ready:
+                _append("System", "Offline voice mic model is not ready yet.", "meta")
+                return
+            bot.set_expression("curious", 0.0)
+            status_var.set("🎙️ Listening — speak to Astro now...")
+            self.voice_engine.start_assistant_listen(
+                lambda spoken: self.root.after(0, lambda s=spoken: _send_prompt(s)),
+                timeout_sec=12.0,
+            )
+
+        entry.bind("<Return>", lambda _e: _send_prompt())
+        self._make_action_btn(input_row, "Send", _send_prompt, "#4D8DFF", "#FFFFFF").pack(side=tk.LEFT, padx=(0, 6))
+        self._make_action_btn(input_row, "🎤 Talk", _talk_once, "#1A1D23", "#34D399").pack(side=tk.LEFT, padx=(0, 6))
+        self._make_action_btn(
+            input_row,
+            "Clear",
+            lambda: (self.astro_assistant.clear_history(), log.configure(state=tk.NORMAL), log.delete("1.0", tk.END), log.configure(state=tk.DISABLED)),
+            "#1A1D23",
+            "#9AA1AB",
+        ).pack(side=tk.LEFT)
+
+        # ---- Tab 2: ElevenLabs Voice & AI Brain Settings ----
+        cfg_tab = tk.Frame(nb, bg="#15171B", padx=12, pady=10)
+        nb.add(cfg_tab, text="🎙️ ElevenLabs Voice & Brain")
+
+        provider_var = tk.StringVar(value=cfg.get("llm_provider", "gemini"))
+        gem_key_var = tk.StringVar(value=cfg.get("gemini_api_key", ""))
+        gem_mod_var = tk.StringVar(value=cfg.get("gemini_model", "gemini-2.5-flash"))
+        grok_key_var = tk.StringVar(value=cfg.get("grok_api_key", ""))
+        grok_mod_var = tk.StringVar(value=cfg.get("grok_model", "grok-3-mini"))
+
+        use_el_var = tk.BooleanVar(value=bool(cfg.get("use_elevenlabs", True)))
+        el_key_var = tk.StringVar(value=cfg.get("elevenlabs_api_key", ""))
+        el_vid_var = tk.StringVar(value=cfg.get("elevenlabs_voice_id", ""))
+        el_vname_var = tk.StringVar(value=cfg.get("elevenlabs_voice_name", ""))
+        el_mod_var = tk.StringVar(value=cfg.get("elevenlabs_model_id", "eleven_turbo_v2_5"))
+        clone_name_var = tk.StringVar(value="Astro Custom Voice")
+
+        brain_box = tk.LabelFrame(cfg_tab, text=" AI Brain (Gemini / Grok) ", bg="#15171B", fg="#4D8DFF", font=("Segoe UI", 9, "bold"), padx=10, pady=8)
+        brain_box.pack(fill=tk.X, pady=(0, 10))
+
+        prow = tk.Frame(brain_box, bg="#15171B")
+        prow.pack(fill=tk.X, pady=2)
+        tk.Label(prow, text="Active Brain:", fg="#ECEEF0", bg="#15171B", width=16, anchor="w").pack(side=tk.LEFT)
+        tk.Radiobutton(prow, text="Google Gemini", variable=provider_var, value="gemini", bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT, padx=(0, 14))
+        tk.Radiobutton(prow, text="xAI Grok", variable=provider_var, value="grok", bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT)
+
+        for lbl, kv, mv, models in (
+            ("Gemini Key / Model:", gem_key_var, gem_mod_var, ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")),
+            ("Grok Key / Model:", grok_key_var, grok_mod_var, ("grok-3-mini", "grok-3", "grok-2-latest")),
+        ):
+            r = tk.Frame(brain_box, bg="#15171B")
+            r.pack(fill=tk.X, pady=3)
+            tk.Label(r, text=lbl, fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
+            tk.Entry(r, textvariable=kv, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=3)
+            ttk.Combobox(r, textvariable=mv, values=models, width=18).pack(side=tk.LEFT)
+
+        el_box = tk.LabelFrame(cfg_tab, text=" ElevenLabs Neural Voice & Cloning ", bg="#15171B", fg="#34D399", font=("Segoe UI", 9, "bold"), padx=10, pady=8)
+        el_box.pack(fill=tk.X, pady=(0, 10))
+
+        tk.Checkbutton(el_box, text="Use ElevenLabs Voice (falls back to Windows SAPI5 if offline)", variable=use_el_var, bg="#15171B", fg="#ECEEF0", selectcolor="#0B0C0E", activebackground="#15171B").pack(anchor="w", pady=(0, 4))
+
+        r_key = tk.Frame(el_box, bg="#15171B")
+        r_key.pack(fill=tk.X, pady=3)
+        tk.Label(r_key, text="ElevenLabs API Key:", fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(r_key, textvariable=el_key_var, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=3)
+
+        voices_map: Dict[str, str] = {}
+        r_voice = tk.Frame(el_box, bg="#15171B")
+        r_voice.pack(fill=tk.X, pady=3)
+        tk.Label(r_voice, text="Select Voice:", fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
+        voice_combo = ttk.Combobox(r_voice, textvariable=el_vname_var, state="readonly", width=28)
+        voice_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6))
+
+        def _on_voice_pick(_e=None):
+            sel = el_vname_var.get()
+            if sel in voices_map:
+                el_vid_var.set(voices_map[sel])
+
+        voice_combo.bind("<<ComboboxSelected>>", _on_voice_pick)
+
+        def _load_voices():
+            try:
+                items = list_elevenlabs_voices(el_key_var.get())
+                voices_map.clear()
+                labels = []
+                for vid, vname, vcat in items:
+                    lbl = f"{vname} ({vcat})"
+                    voices_map[lbl] = vid
+                    labels.append(lbl)
+                    if vid == el_vid_var.get():
+                        el_vname_var.set(lbl)
+                voice_combo["values"] = labels
+                if labels and not el_vid_var.get():
+                    voice_combo.current(0)
+                    _on_voice_pick()
+                status_var.set(f"Loaded {len(labels)} ElevenLabs voices!")
+            except Exception as exc:
+                messagebox.showerror("ElevenLabs", str(exc), parent=dlg)
+
+        self._make_action_btn(r_key, "Load Voices", _load_voices, "#1A1D23", "#4D8DFF").pack(side=tk.LEFT)
+
+        r_vid = tk.Frame(el_box, bg="#15171B")
+        r_vid.pack(fill=tk.X, pady=3)
+        tk.Label(r_vid, text="Voice ID / Model:", fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(r_vid, textvariable=el_vid_var, bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=3)
+        ttk.Combobox(r_vid, textvariable=el_mod_var, values=("eleven_turbo_v2_5", "eleven_flash_v2_5", "eleven_multilingual_v2"), width=20).pack(side=tk.LEFT)
+
+        r_clone = tk.Frame(el_box, bg="#15171B")
+        r_clone.pack(fill=tk.X, pady=(6, 2))
+        tk.Label(r_clone, text="Clone Voice Name:", fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(r_clone, textvariable=clone_name_var, bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=3)
+
+        def _clone_sample():
+            files = filedialog.askopenfilenames(
+                parent=dlg,
+                title="Select Clean Voice Sample(s) (.wav / .mp3)",
+                filetypes=[("Audio Files", "*.wav *.mp3"), ("All Files", "*.*")],
+            )
+            if not files:
+                return
+            status_var.set("Cloning voice on ElevenLabs...")
+            def _w():
+                try:
+                    vid, vname = clone_elevenlabs_voice(el_key_var.get(), clone_name_var.get(), list(files))
+                    def _ok():
+                        el_vid_var.set(vid)
+                        el_vname_var.set(f"{vname} (cloned)")
+                        _save_cfg()
+                        status_var.set(f"Cloned & selected '{vname}' ({vid})!")
+                        messagebox.showinfo("Voice Cloned", f"Cloned '{vname}'!\nVoice ID: {vid}", parent=dlg)
+                    self.root.after(0, _ok)
+                except Exception as exc:
+                    self.root.after(0, lambda e=str(exc): messagebox.showerror("Clone Failed", e, parent=dlg))
+            threading.Thread(target=_w, daemon=True).start()
+
+        self._make_action_btn(r_clone, "🎙️ Clone from Audio...", _clone_sample, "#1A1D23", "#FFB347").pack(side=tk.LEFT)
+
+        def _save_cfg():
+            new_cfg = dict(load_assistant_settings())
+            new_cfg.update({
+                "llm_provider": provider_var.get(),
+                "gemini_api_key": gem_key_var.get().strip(),
+                "gemini_model": gem_mod_var.get().strip(),
+                "grok_api_key": grok_key_var.get().strip(),
+                "grok_model": grok_mod_var.get().strip(),
+                "use_elevenlabs": bool(use_el_var.get()),
+                "elevenlabs_api_key": el_key_var.get().strip(),
+                "elevenlabs_voice_id": el_vid_var.get().strip(),
+                "elevenlabs_voice_name": el_vname_var.get().strip(),
+                "elevenlabs_model_id": el_mod_var.get().strip(),
+            })
+            save_assistant_settings(new_cfg)
+            self.astro_assistant.reload_settings()
+            if self.voice_responder is not None:
+                self.voice_responder._load_elevenlabs_settings()
+            status_var.set(f"Saved! Brain: {new_cfg['llm_provider'].upper()} | ElevenLabs: {'ON' if new_cfg['use_elevenlabs'] and new_cfg['elevenlabs_voice_id'] else 'OFF'}")
+
+        def _test_voice():
+            _save_cfg()
+            if self.voice_responder is not None:
+                self.voice_responder.speak("Systems online. Astro Augmented Workstation Assistant ready to help!")
+
+        btn_cfg = tk.Frame(cfg_tab, bg="#15171B")
+        btn_cfg.pack(fill=tk.X, pady=(6, 0))
+        self._make_action_btn(btn_cfg, "🔊 Test Astro Voice", _test_voice, "#1A1D23", "#34D399").pack(side=tk.LEFT)
+        self._make_action_btn(btn_cfg, "💾 Save Voice & Brain Settings", _save_cfg, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
 
     def _toggle_cam_advanced(self):
         self._cam_adv_open = not self._cam_adv_open
