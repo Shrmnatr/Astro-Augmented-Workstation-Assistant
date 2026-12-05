@@ -157,9 +157,93 @@ class Kinect3DScanner:
         ply_mesh_path = os.path.join(self.output_dir, f"{tag}_{timestamp}_mesh.ply")
         if len(pcd.points) >= 100:
             try:
-                radii = [0.01, 0.02, 0.04]
+                pcd_mesh = pcd.voxel_down_sample(voxel_size=0.006) if len(pcd.points) > 25000 else pcd
+                if not pcd_mesh.has_normals():
+                    pcd_mesh.estimate_normals(
+                        search_param=o3d.geometry.KDTreeSearchParamHybrid(radius=0.04, max_nn=30)
+                    )
+                radii = [0.012, 0.025, 0.05]
                 mesh = o3d.geometry.TriangleMesh.create_from_point_cloud_ball_pivoting(
-                    pcd, o3d.utility.DoubleVector(radii)
+                    pcd_mesh, o3d.utility.DoubleVector(radii)
+                )
+                mesh.compute_vertex_normals()
+                o3d.io.write_triangle_mesh(ply_mesh_path, mesh)
+                o3d.io.write_triangle_mesh(obj_mesh_path, mesh)
+            except Exception:
+                pass
+
+        return ply_pcd_path, ply_mesh_path, pcd, mesh
+
+    def process_depth_stack(
+        self,
+        depth_stack: List[np.ndarray],
+        latest_color: Optional[np.ndarray],
+        intrinsics,
+        tag: str = "studio_scan",
+    ) -> Tuple[str, str, o3d.geometry.PointCloud, Optional[o3d.geometry.TriangleMesh]]:
+        """
+        Thread-safe (COM-free) temporal super-resolution 3D reconstruction from pre-captured
+        depth frames and optional color image.
+        """
+        if not depth_stack:
+            raise RuntimeError("No valid ToF depth frames captured.")
+
+        stack_arr = np.stack(depth_stack, axis=0).astype(np.float32)
+        stack_arr[(stack_arr < self.min_depth_mm) | (stack_arr > self.max_depth_mm) | (stack_arr == 0)] = np.nan
+        with np.errstate(all="ignore"):
+            fused_depth = np.nanmedian(stack_arr, axis=0)
+            valid_counts = np.sum(np.isfinite(stack_arr), axis=0)
+
+        min_hits = max(1, int(0.4 * len(depth_stack)))
+        fused_depth = np.where(
+            np.isfinite(fused_depth) & (valid_counts >= min_hits), fused_depth, 0.0
+        ).astype(np.uint16)
+
+        h_d, w_d = fused_depth.shape
+        valid = fused_depth > 0
+        if not np.any(valid):
+            raise RuntimeError("No depth points within configured min/max range.")
+
+        ys, xs = np.where(valid)
+        z_m = fused_depth[ys, xs].astype(np.float32) / 1000.0
+        x_m = (xs.astype(np.float32) - intrinsics.cx) * z_m / intrinsics.fx
+        y_m = -(ys.astype(np.float32) - intrinsics.cy) * z_m / intrinsics.fy
+        pts = np.stack([x_m, y_m, z_m], axis=-1)
+
+        cols = None
+        if latest_color is not None:
+            col_d = cv2.resize(latest_color, (w_d, h_d), interpolation=cv2.INTER_LINEAR)
+            cols = col_d[ys, xs][:, ::-1].astype(np.float32) / 255.0
+
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(pts.astype(np.float64))
+        if cols is not None and len(cols) == len(pts):
+            pcd.colors = o3d.utility.Vector3dVector(cols.astype(np.float64))
+
+        if len(pcd.points) > 50:
+            pcd, _ = pcd.remove_statistical_outlier(nb_neighbors=20, std_ratio=2.0)
+            pcd.estimate_normals(
+                search_param=o3d.geometry.KDTreeSearchParamHybrid(radius=0.04, max_nn=30)
+            )
+            pcd.orient_normals_towards_camera_location(camera_location=np.array([0.0, 0.0, 0.0]))
+
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        ply_pcd_path = os.path.join(self.output_dir, f"{tag}_{timestamp}_pointcloud.ply")
+        o3d.io.write_point_cloud(ply_pcd_path, pcd)
+
+        mesh = None
+        obj_mesh_path = os.path.join(self.output_dir, f"{tag}_{timestamp}_mesh.obj")
+        ply_mesh_path = os.path.join(self.output_dir, f"{tag}_{timestamp}_mesh.ply")
+        if len(pcd.points) >= 100:
+            try:
+                pcd_mesh = pcd.voxel_down_sample(voxel_size=0.006) if len(pcd.points) > 25000 else pcd
+                if not pcd_mesh.has_normals():
+                    pcd_mesh.estimate_normals(
+                        search_param=o3d.geometry.KDTreeSearchParamHybrid(radius=0.04, max_nn=30)
+                    )
+                radii = [0.012, 0.025, 0.05]
+                mesh = o3d.geometry.TriangleMesh.create_from_point_cloud_ball_pivoting(
+                    pcd_mesh, o3d.utility.DoubleVector(radii)
                 )
                 mesh.compute_vertex_normals()
                 o3d.io.write_triangle_mesh(ply_mesh_path, mesh)

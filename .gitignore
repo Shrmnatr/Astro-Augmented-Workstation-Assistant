@@ -2,6 +2,9 @@
 __pycache__/
 *.pyc
 *.pyo
+dist/
+build/
+wake_listener.log
 models/
 installers/
 drivers/

@@ -112,10 +112,53 @@
         "y"
       ]
     },
+    "save": {
+      "label": "Save",
+      "keys": [
+        "ctrl",
+        "s"
+      ]
+    },
+    "save now": {
+      "label": "Save",
+      "keys": [
+        "ctrl",
+        "s"
+      ]
+    },
     "save file": {
       "label": "Save",
       "keys": [
         "ctrl",
+        "s"
+      ]
+    },
+    "save document": {
+      "label": "Save",
+      "keys": [
+        "ctrl",
+        "s"
+      ]
+    },
+    "save project": {
+      "label": "Save",
+      "keys": [
+        "ctrl",
+        "s"
+      ]
+    },
+    "save work": {
+      "label": "Save",
+      "keys": [
+        "ctrl",
+        "s"
+      ]
+    },
+    "save as": {
+      "label": "Save As",
+      "keys": [
+        "ctrl",
+        "shift",
         "s"
       ]
     },
@@ -139,6 +182,14 @@
         "alt",
         "tab"
       ]
+    },
+    "open grok bots": {
+      "label": "Slice Plate",
+      "keys": [
+        "ctrl",
+        "g"
+      ],
+      "open": "D:/user/Grok Bot/Grok Bot.exe"
     }
   },
   "presentation": {
@@ -593,6 +644,34 @@
           "keys": [
             "esc"
           ]
+        },
+        "save part": {
+          "label": "Save",
+          "keys": [
+            "ctrl",
+            "s"
+          ]
+        },
+        "save assembly": {
+          "label": "Save",
+          "keys": [
+            "ctrl",
+            "s"
+          ]
+        },
+        "save drawing": {
+          "label": "Save",
+          "keys": [
+            "ctrl",
+            "s"
+          ]
+        },
+        "save model": {
+          "label": "Save",
+          "keys": [
+            "ctrl",
+            "s"
+          ]
         }
       }
     },
@@ -1004,5 +1083,15 @@
     "YouTube",
     "Spotify",
     "SolidWorks"
-  ]
+  ],
+  "region_x": [
+    0.4005,
+    0.7135
+  ],
+  "region_y": [
+    0.611,
+    0.891
+  ],
+  "box_locked": true,
+  "volume_speed": 4
 }

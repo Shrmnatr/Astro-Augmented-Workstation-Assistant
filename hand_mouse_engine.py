@@ -40,8 +40,10 @@ import numpy as np
 import pyautogui
 
 IS_WINDOWS = sys.platform.startswith("win")
-WORKSPACE_DIR = os.path.dirname(os.path.abspath(__file__))
-SETTINGS_PATH = os.path.join(WORKSPACE_DIR, "hand_mouse_settings.json")
+from app_paths import get_data_dir, get_writable_config_path
+
+WORKSPACE_DIR = get_data_dir()
+SETTINGS_PATH = get_writable_config_path("hand_mouse_settings.json")
 MODEL_PATH = os.path.join(WORKSPACE_DIR, "models", "hand_landmarker.task")
 
 pyautogui.FAILSAFE = False
@@ -114,7 +116,13 @@ DEFAULT_SETTINGS = {
         "paste that": {"label": "Paste", "keys": ["ctrl", "v"]},
         "undo that": {"label": "Undo", "keys": ["ctrl", "z"]},
         "redo that": {"label": "Redo", "keys": ["ctrl", "y"]},
+        "save": {"label": "Save", "keys": ["ctrl", "s"]},
+        "save now": {"label": "Save", "keys": ["ctrl", "s"]},
         "save file": {"label": "Save", "keys": ["ctrl", "s"]},
+        "save document": {"label": "Save", "keys": ["ctrl", "s"]},
+        "save project": {"label": "Save", "keys": ["ctrl", "s"]},
+        "save work": {"label": "Save", "keys": ["ctrl", "s"]},
+        "save as": {"label": "Save As", "keys": ["ctrl", "shift", "s"]},
         "select all": {"label": "Select All", "keys": ["ctrl", "a"]},
         "close window": {"label": "Close Window", "keys": ["alt", "f4"]},
         "switch window": {"label": "Switch Window", "keys": ["alt", "tab"]},
@@ -163,6 +171,10 @@ DEFAULT_SETTINGS = {
                 "right view": {"label": "Right view", "keys": ["ctrl", "4"]},
                 "rebuild model": {"label": "Rebuild", "keys": ["ctrl", "b"]},
                 "clear selection": {"label": "Clear selection", "keys": ["esc"]},
+                "save part": {"label": "Save", "keys": ["ctrl", "s"]},
+                "save assembly": {"label": "Save", "keys": ["ctrl", "s"]},
+                "save drawing": {"label": "Save", "keys": ["ctrl", "s"]},
+                "save model": {"label": "Save", "keys": ["ctrl", "s"]},
             },
         },
         {
@@ -361,7 +373,7 @@ SWIPE_GAP = 0.25
 POINT_DELAY = 0.15
 HOLD_SECONDS = 0.6
 TWO_HAND_HOLD = 1.0
-REPEAT_SECONDS = 0.2
+REPEAT_SECONDS = 0.10
 GRACE_SECONDS = 0.25
 LASER_GRACE = 0.4
 THUMB_MARGIN = 0.25
@@ -638,7 +650,14 @@ def run_action(action: dict) -> Optional[str]:
         if action.get("type"):
             pyautogui.write(str(action["type"]), interval=0.01)
         if action.get("open"):
-            os.startfile(action["open"])
+            target = str(action["open"]).strip()
+            if re.match(r"^[a-zA-Z0-9.-]+\.(com|org|net|io|ai|app|dev)(/.*)?$", target) and "://" not in target:
+                target = "https://" + target
+            try:
+                os.startfile(target)
+            except Exception:
+                import subprocess
+                subprocess.Popen(target, shell=True)
     except Exception as e:
         print(f"[HandMouse] Could not run '{label}': {e}")
     return action.get("do")
@@ -939,7 +958,7 @@ class HandMouseOverlay:
         L, T, R, B = bounds
         self.ox, self.oy = L, T
         self.win = tk.Toplevel(master_root)
-        self.win.title("Stark Control Software Overlay")
+        self.win.title("Astro Overlay")
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.configure(bg=self.KEY)
@@ -1052,6 +1071,7 @@ class HandMouseEngine:
         self.invert_y = False  # Invert vertical Hand Mouse / laser axis if needed
         self.gesture_wake_enabled = True  # Watch for Both Fists (hold 1s) even when Hand Mouse is OFF
         self._wake_frame_skip = 0
+        self._fists_cooldown_until = 0.0
         self.commands_on = True
         self.steady_on = True
         self.far_mode = bool(self.settings.get("far_mode", False))
@@ -1066,8 +1086,13 @@ class HandMouseEngine:
         self.min_cutoff = 1.0
         self.beta = 0.007
         self.laser_gain = float(self.settings.get("laser_gain", 0.18))
+        rx = self.settings.get("region_x", list(REGION_X))
+        ry = self.settings.get("region_y", list(REGION_Y))
+        self.region_x: Tuple[float, float] = (float(rx[0]), float(rx[1]))
+        self.region_y: Tuple[float, float] = (float(ry[0]), float(ry[1]))
         self.show_toasts = bool(self.settings.get("show_toasts", True))
         self.swipe_distance = float(self.settings.get("swipe_distance", SWIPE_HANDS))
+        self.volume_speed = max(1, min(5, int(self.settings.get("volume_speed", 3))))
         self.pres_acts = self.settings.get("presentation") or {}
 
         # MediaPipe HandLandmarker
@@ -1079,9 +1104,9 @@ class HandMouseEngine:
             base_options=mp_python.BaseOptions(model_asset_buffer=model_bytes),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=2,
-            min_hand_detection_confidence=0.55,
-            min_hand_presence_confidence=0.55,
-            min_tracking_confidence=0.55,
+            min_hand_detection_confidence=0.40,
+            min_hand_presence_confidence=0.40,
+            min_tracking_confidence=0.40,
         )
         self.landmarker = vision.HandLandmarker.create_from_options(options)
         self.crop = CropTracker(self.far_zoom)
@@ -1116,6 +1141,7 @@ class HandMouseEngine:
         self.zoom_ref = 0.0
         self.flash_text, self.flash_until = "", 0.0
         self.last_cmd_src = None
+        self.hud_hands: List[Tuple[float, float, str, bool]] = []
         self.last_pos = None
         self.takeover_until = 0.0
         self.t0 = time.monotonic()
@@ -1189,6 +1215,21 @@ class HandMouseEngine:
         self.filt_x.beta = self.beta
         self.filt_y.min_cutoff = self.min_cutoff
         self.filt_y.beta = self.beta
+
+    def set_control_region(
+        self, cx: float, cy: float, width: float, height: float, save: bool = False
+    ) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+        w_n = max(0.12, min(0.96, float(width)))
+        h_n = max(0.12, min(0.96, float(height)))
+        x0 = max(0.02, min(0.98 - w_n, float(cx) - w_n / 2.0))
+        y0 = max(0.02, min(0.98 - h_n, float(cy) - h_n / 2.0))
+        self.region_x = (x0, x0 + w_n)
+        self.region_y = (y0, y0 + h_n)
+        if save:
+            self.settings["region_x"] = [round(self.region_x[0], 4), round(self.region_x[1], 4)]
+            self.settings["region_y"] = [round(self.region_y[0], 4), round(self.region_y[1], 4)]
+            self.save_settings()
+        return self.region_x, self.region_y
 
     def toggle_presentation(self):
         self.pres_override = not self.presenting
@@ -1358,7 +1399,12 @@ class HandMouseEngine:
     def _fire(self, action):
         if not action:
             return
-        do = run_action(action)
+        keys = [str(k).lower() for k in as_key_list(action.get("keys"))]
+        is_vol = any(k in ("volumeup", "volumedown") for k in keys)
+        taps = self.volume_speed if is_vol else 1
+        do = None
+        for _ in range(max(1, taps)):
+            do = run_action(action)
         self._emit_overlay(toast=action.get("label", ""))
         if do == "clear_ink":
             self.clear_ink()
@@ -1405,8 +1451,10 @@ class HandMouseEngine:
 
         self.scroll_ref_y = None
         L, T, R, B = self.target
-        sx = float(np.interp(hd.pts[INDEX_MCP][0] / w, REGION_X, (L, R - 1)))
-        sy = float(np.interp(hd.pts[INDEX_MCP][1] / h, REGION_Y, (T, B - 1)))
+        rx = (1.0 - self.region_x[1], 1.0 - self.region_x[0]) if self.invert_x else self.region_x
+        ry = (1.0 - self.region_y[1], 1.0 - self.region_y[0]) if self.invert_y else self.region_y
+        sx = float(np.interp(hd.pts[INDEX_MCP][0] / w, rx, (L, R - 1)))
+        sy = float(np.interp(hd.pts[INDEX_MCP][1] / h, ry, (T, B - 1)))
         sx = min(max(self.filt_x(sx, now), L), R - 1)
         sy = min(max(self.filt_y(sy, now), T), B - 1)
         self.mouse.move(sx, sy)
@@ -1533,9 +1581,11 @@ class HandMouseEngine:
         self.next_ctx = now + 0.35
         win = foreground_window()
         if win and win.get("program") == "python.exe" and (
-            "Stark Control" in win.get("title", "") or "Kinect" in win.get("title", "")
+            "Astro" in win.get("title", "")
+            or "Stark Control" in win.get("title", "")
+            or "Kinect" in win.get("title", "")
         ):
-            # Keep last non-Stark-Control app profile visible when user clicks into Stark Control Software!
+            # Keep last target app profile visible when user clicks into Astro to view commands!
             return
 
         profile = match_profile(win, self.settings.get("profiles"))
@@ -1591,41 +1641,58 @@ class HandMouseEngine:
 
         # When OFF, optionally watch for "Both Fists (hold 1s)" to activate by gesture!
         if not self.active:
-            if self.gesture_wake_enabled:
-                self._wake_frame_skip = (self._wake_frame_skip + 1) % 2
-                if self._wake_frame_skip == 0:
-                    h, w = frame_bgr.shape[:2]
-                    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-                    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-                    ts = int((time.monotonic() - self.t0) * 1000)
-                    if ts <= self.last_ts:
-                        ts = self.last_ts + 1
-                    self.last_ts = ts
-                    result = self.landmarker.detect_for_video(mp_image, ts)
-                    hands = [
-                        Hand(np.array([(p.x * w, p.y * h) for p in lm]))
-                        for lm in result.hand_landmarks[:2]
-                    ]
-                    two_pose = None
-                    if len(hands) == 2:
-                        if (
-                            hands[0].curled
-                            and hands[1].curled
-                            and hands[0].pose is None
-                            and hands[1].pose is None
-                        ):
-                            two_pose = "BOTH_FISTS"
-                    two_active, two_fire, two_prog = self.two_timer.update(two_pose, now, False)
-                    if two_fire and two_active == "BOTH_FISTS":
-                        self.set_active(True)
-                        return "Hand Mouse ON!", self.current_app, self.presenting, 1.0
-                    if two_active == "BOTH_FISTS":
-                        if draw_hud:
-                            for hd in hands:
-                                draw_hand(frame_bgr, hd.pts, (0, 220, 255), 2)
-                        self.current_mode = "Both fists: turn ON (hold)"
-                        self.gesture_progress = two_prog
-                        return self.current_mode, self.current_app, self.presenting, two_prog
+            self.hud_hands = []
+            if draw_hud and not self.presenting:
+                h_f, w_f = frame_bgr.shape[:2]
+                x_0, x_1 = int(self.region_x[0] * w_f), int(self.region_x[1] * w_f)
+                y_0, y_1 = int(self.region_y[0] * h_f), int(self.region_y[1] * h_f)
+                thick_off = 2 if w_f <= 1000 else 3
+                cv2.rectangle(frame_bgr, (x_0, y_0), (x_1, y_1), (0, 140, 255), thick_off)
+                for cx_k, cy_k in ((x_0, y_0), (x_1, y_0), (x_0, y_1), (x_1, y_1)):
+                    cv2.circle(frame_bgr, (cx_k, cy_k), max(4, thick_off + 2), (0, 140, 255), -1)
+            if self.gesture_wake_enabled and now >= self._fists_cooldown_until:
+                h, w = frame_bgr.shape[:2]
+                rgb = np.ascontiguousarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
+                mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                ts = int((time.monotonic() - self.t0) * 1000)
+                if ts <= self.last_ts:
+                    ts = self.last_ts + 1
+                self.last_ts = ts
+                result = self.landmarker.detect_for_video(mp_image, ts)
+                hands = [
+                    Hand(np.array([(p.x * w, p.y * h) for p in lm]))
+                    for lm in result.hand_landmarks[:2]
+                ]
+                self.hud_hands = [
+                    (
+                        max(0.0, min(1.0, ((w - 1 - float(hd.pts[INDEX_MCP][0])) if self.invert_x else float(hd.pts[INDEX_MCP][0])) / max(1, w))),
+                        max(0.0, min(1.0, ((h - 1 - float(hd.pts[INDEX_MCP][1])) if self.invert_y else float(hd.pts[INDEX_MCP][1])) / max(1, h))),
+                        "mouse" if i == 0 else "cmd",
+                        False,
+                    )
+                    for i, hd in enumerate(hands)
+                ]
+                two_pose = None
+                if len(hands) == 2:
+                    if (
+                        hands[0].curled
+                        and hands[1].curled
+                        and hands[0].pose is None
+                        and hands[1].pose is None
+                    ):
+                        two_pose = "BOTH_FISTS"
+                two_active, two_fire, two_prog = self.two_timer.update(two_pose, now, False)
+                if two_fire and two_active == "BOTH_FISTS":
+                    self._fists_cooldown_until = now + 1.5
+                    self.set_active(True)
+                    return "Hand Mouse ON!", self.current_app, self.presenting, 1.0
+                if two_active == "BOTH_FISTS":
+                    if draw_hud:
+                        for hd in hands:
+                            draw_hand(frame_bgr, hd.pts, (0, 220, 255), 2)
+                    self.current_mode = "Both fists: turn ON (hold)"
+                    self.gesture_progress = two_prog
+                    return self.current_mode, self.current_app, self.presenting, two_prog
 
             self.current_mode = "OFF (Hold Both Fists 1s, Ctrl+Alt+H, or Say 'Hand mouse on')"
             self.gesture_progress = 0.0
@@ -1638,7 +1705,7 @@ class HandMouseEngine:
             sub, x0, y0 = frame_bgr, 0, 0
         sh, sw = sub.shape[:2]
 
-        rgb = cv2.cvtColor(sub, cv2.COLOR_BGR2RGB)
+        rgb = np.ascontiguousarray(cv2.cvtColor(sub, cv2.COLOR_BGR2RGB))
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
         ts = int((time.monotonic() - self.t0) * 1000)
@@ -1688,6 +1755,16 @@ class HandMouseEngine:
         elif hands:
             mouse_hand = hands[0]
 
+        self.hud_hands = [
+            (
+                max(0.0, min(1.0, float(hd.pts[INDEX_MCP][0]) / max(1, w))),
+                max(0.0, min(1.0, float(hd.pts[INDEX_MCP][1]) / max(1, h))),
+                "mouse" if hd is mouse_hand else "cmd",
+                bool(hd.d_thumb_index < self.pinch_on),
+            )
+            for hd in hands
+        ]
+
         thick = 2 if w <= 1000 else 3
         if draw_hud:
             for hd in hands:
@@ -1723,7 +1800,7 @@ class HandMouseEngine:
         holds = self.pres_acts if self.presenting else self.acts
         busy_button = self.state["mouse_down"] or self.state["middle_down"]
         two_pose = None
-        if other_hand is not None and not user_has_mouse:
+        if other_hand is not None and not user_has_mouse and now >= self._fists_cooldown_until:
             if (
                 mouse_hand.curled
                 and other_hand.curled
@@ -1740,6 +1817,7 @@ class HandMouseEngine:
         two_active, two_fire, two_prog = self.two_timer.update(two_pose, now, False)
         if two_fire:
             if two_active == "BOTH_FISTS":
+                self._fists_cooldown_until = now + 1.5
                 self.set_active(not self.active)
                 self.gesture.reset()
             else:
@@ -1981,9 +2059,13 @@ class HandMouseEngine:
                 bx0, by0, bcw, bch = self.crop.box
                 cv2.rectangle(frame_bgr, (bx0, by0), (bx0 + bcw, by0 + bch), (0, 200, 255), thick)
             if not self.presenting:
-                x_0, x_1 = int(REGION_X[0] * w), int(REGION_X[1] * w)
-                y_0, y_1 = int(REGION_Y[0] * h), int(REGION_Y[1] * h)
-                cv2.rectangle(frame_bgr, (x_0, y_0), (x_1, y_1), (255, 0, 255), thick)
+                x_0, x_1 = int(self.region_x[0] * w), int(self.region_x[1] * w)
+                y_0, y_1 = int(self.region_y[0] * h), int(self.region_y[1] * h)
+                is_paused = user_has_mouse or ("PAUSED" in mode) or ("paused" in mode)
+                box_bgr = (0, 140, 255) if is_paused else (255, 140, 0)  # Orange when paused, Blue when active
+                cv2.rectangle(frame_bgr, (x_0, y_0), (x_1, y_1), box_bgr, thick)
+                for cx_k, cy_k in ((x_0, y_0), (x_1, y_0), (x_0, y_1), (x_1, y_1)):
+                    cv2.circle(frame_bgr, (cx_k, cy_k), max(4, thick + 2), box_bgr, -1)
 
         self.current_mode = mode
         self.current_app = self.app_name or "-"

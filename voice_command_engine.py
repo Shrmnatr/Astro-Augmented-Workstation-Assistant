@@ -22,8 +22,10 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-WORKSPACE_DIR = os.path.dirname(os.path.abspath(__file__))
-CUSTOM_APPS_JSON = os.path.join(WORKSPACE_DIR, "voice_app_shortcuts.json")
+from app_paths import get_data_dir, get_writable_config_path
+
+WORKSPACE_DIR = get_data_dir()
+CUSTOM_APPS_JSON = get_writable_config_path("voice_app_shortcuts.json")
 
 SOLIDWORKS_AI_GUI_BAT = r"D:\Users\Owner\Desktop\Life-Trac\AI Training Materials\Cad Training\Launch_SolidWorks_CoDesign_Studio.bat"
 SOLIDWORKS_AI_SERVER_PY = r"D:\Users\Owner\Desktop\Life-Trac\AI Training Materials\Cad Training\.agents\plugins\solidworks-2017\server\codesign_studio.py"
@@ -352,6 +354,16 @@ class PCProgramLauncher:
                 "Cursor",
                 os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs\Cursor\Cursor.lnk"),
             ),
+            (
+                ["grok bot", "grok bots", "grog bot", "grog bots", "rock bot", "rock bots"],
+                "Grok Bots",
+                os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs\Grok Bot.lnk"),
+            ),
+            (
+                ["inkscape", "ink scape"],
+                "Inkscape",
+                r"C:\Program Files\Inkscape\bin\inkscape.exe",
+            ),
         ]
         for keys, disp, path in priority_shortcuts:
             if os.path.exists(path):
@@ -438,19 +450,125 @@ class PCProgramLauncher:
             except Exception:
                 return False
 
+    CLOSE_ALIASES = {
+        "solid works": ("sldworks.exe", "solidworks"),
+        "solidworks": ("sldworks.exe", "solidworks"),
+        "bambu studio": ("bambu-studio.exe", "bambu studio"),
+        "bamboo studio": ("bambu-studio.exe", "bambu studio"),
+        "chrome": ("chrome.exe", "google chrome"),
+        "google chrome": ("chrome.exe", "google chrome"),
+        "edge": ("msedge.exe", "microsoft edge"),
+        "microsoft edge": ("msedge.exe", "microsoft edge"),
+        "browser": ("chrome.exe", "msedge.exe", "firefox.exe"),
+        "internet browser": ("chrome.exe", "msedge.exe", "firefox.exe"),
+        "web browser": ("chrome.exe", "msedge.exe", "firefox.exe"),
+        "cursor": ("cursor.exe", "cursor"),
+        "ink scape": ("inkscape.exe", "inkscape"),
+        "inkscape": ("inkscape.exe", "inkscape"),
+        "grog bots": ("grok", "grok bot"),
+        "grok bots": ("grok", "grok bot"),
+        "steam": ("steam.exe", "steam"),
+        "discord": ("discord.exe", "discord"),
+        "notepad": ("notepad.exe", "notepad"),
+        "calculator": ("calculatorapp.exe", "calculator"),
+        "anti gravity": ("antigravity.exe", "antigravity"),
+        "antigravity": ("antigravity.exe", "antigravity"),
+        "excel": ("excel.exe", "excel"),
+        "power point": ("powerpnt.exe", "powerpoint"),
+        "powerpoint": ("powerpnt.exe", "powerpoint"),
+        "teams": ("ms-teams.exe", "teams.exe", "microsoft teams"),
+        "zoom": ("zoom.exe", "zoom"),
+        "spotify": ("spotify.exe", "spotify"),
+    }
+
+    def close_by_spoken_name(self, spoken_target: str) -> Optional[str]:
+        """Gracefully closes any open application window matching `spoken_target` via WM_CLOSE."""
+        q = self.normalize_spoken_name(spoken_target)
+        if not q:
+            return None
+
+        tokens: List[str] = list(self.CLOSE_ALIASES.get(q, ()))
+        if not tokens:
+            tokens = [q, q.replace(" ", "")]
+            if q in self.app_map:
+                disp, _ = self.app_map[q]
+                tokens.append(disp.lower())
+
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        WM_CLOSE = 0x0010
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+        matched_hwnds: List[int] = []
+        matched_label = ""
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        def enum_cb(hwnd, _lp):
+            nonlocal matched_label
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            n = user32.GetWindowTextLengthW(hwnd)
+            if n <= 0:
+                return True
+            buf = ctypes.create_unicode_buffer(n + 1)
+            user32.GetWindowTextW(hwnd, buf, n + 1)
+            title = buf.value
+            title_l = title.lower()
+            if "stark control software" in title_l or "stark micro hud" in title_l:
+                return True
+
+            proc_name = ""
+            pid = ctypes.c_ulong(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value:
+                hproc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+                if hproc:
+                    try:
+                        pbuf = ctypes.create_unicode_buffer(260)
+                        plen = ctypes.c_ulong(260)
+                        if kernel32.QueryFullProcessImageNameW(hproc, 0, pbuf, ctypes.byref(plen)):
+                            proc_name = os.path.basename(pbuf.value).lower()
+                    finally:
+                        kernel32.CloseHandle(hproc)
+
+            for tok in tokens:
+                t = tok.lower()
+                if t and (t in title_l or t == proc_name or t in proc_name):
+                    matched_hwnds.append(hwnd)
+                    if not matched_label:
+                        matched_label = proc_name.replace(".exe", "").title() if proc_name else title[:32]
+                    break
+            return True
+
+        user32.EnumWindows(enum_cb, 0)
+        if not matched_hwnds:
+            return None
+        for hwnd in matched_hwnds:
+            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+        return matched_label or spoken_target.title()
+
 
 # Ordered longest/most-specific first so "open solid works control gui" matches before "open solid works"
 PHRASE_TO_ACTION: List[Tuple[str, str]] = [
     # --- Hand Mouse Pro (Tony Stark Hand Control) ---
     ("enable hand mouse", "hm_on"),
     ("start hand mouse", "hm_on"),
+    ("resume hand mouse", "hm_on"),
+    ("resume hand control", "hm_on"),
+    ("resume hands", "hm_on"),
+    ("resume gestures", "hm_on"),
     ("hand mouse on", "hm_on"),
     ("hand control on", "hm_on"),
+    ("resume", "hm_on"),
     ("disable hand mouse", "hm_off"),
     ("pause hand mouse", "hm_off"),
+    ("pause hand control", "hm_off"),
+    ("pause hands", "hm_off"),
+    ("pause gestures", "hm_off"),
     ("stop hand mouse", "hm_off"),
     ("hand mouse off", "hm_off"),
     ("hand control off", "hm_off"),
+    ("pause", "hm_off"),
     ("toggle presentation mode", "hm_pres_toggle"),
     ("presentation mode", "hm_pres_toggle"),
     ("laser pointer", "hm_pres_toggle"),
@@ -537,6 +655,19 @@ PHRASE_TO_ACTION: List[Tuple[str, str]] = [
     ("open edge", "app_direct:edge"),
     ("open discord", "app_direct:discord"),
     ("open cursor", "app_direct:cursor"),
+    ("launch cursor", "app_direct:cursor"),
+    ("start cursor", "app_direct:cursor"),
+    ("open ink scape", "app_direct:ink scape"),
+    ("launch ink scape", "app_direct:ink scape"),
+    ("start ink scape", "app_direct:ink scape"),
+    ("ink scape", "app_direct:ink scape"),
+    ("open grog bots", "app_direct:grok bot"),
+    ("open grog bot", "app_direct:grok bot"),
+    ("open rock bots", "app_direct:grok bot"),
+    ("open rock bot", "app_direct:grok bot"),
+    ("grog bots", "app_direct:grok bot"),
+    ("grog bot", "app_direct:grok bot"),
+    ("rock bots", "app_direct:grok bot"),
     ("open calculator", "app_direct:calculator"),
     ("open notepad", "app_direct:notepad"),
     ("open file explorer", "app_direct:file explorer"),
@@ -606,6 +737,10 @@ PHRASE_TO_ACTION: List[Tuple[str, str]] = [
     ("save settings", "save_preset"),
     ("reset settings", "reset_all"),
     ("reset all", "reset_all"),
+    ("goodbye", "app_exit"),
+    ("good bye", "app_exit"),
+    ("shut down stark", "app_exit"),
+    ("exit stark control", "app_exit"),
 ]
 
 
@@ -634,7 +769,7 @@ class KinectVoiceCommandEngine:
         self.app_launcher = PCProgramLauncher()
         self.enabled: bool = True
         self.require_wake_word: bool = False
-        self.wake_word_mode: str = "jarvis"  # "computer", "jarvis", "friday", "stark", "custom"
+        self.wake_word_mode: str = "astro"  # "astro", "computer", "jarvis", "friday", "stark", "custom"
         self.custom_wake_word: str = ""
         self.play_chime: bool = True
         self.auto_submit_antigravity: bool = True
@@ -648,9 +783,11 @@ class KinectVoiceCommandEngine:
         self._wake_window_until = 0.0
         self._dictation_mode_until = 0.0
         self._reload_grammar_requested = False
+        self._phonetic_to_custom: Dict[str, str] = {}
 
-        self._worker = threading.Thread(target=self._loop, daemon=True)
-        self._worker.start()
+        if model_dir:
+            self._worker = threading.Thread(target=self._loop, daemon=True)
+            self._worker.start()
 
     def start_antigravity_dictation_mode(self, duration_sec: float = 15.0):
         """Activates free-form English dictation mode for the next utterance."""
@@ -663,16 +800,16 @@ class KinectVoiceCommandEngine:
         if self.on_partial:
             self.on_partial("🎙️ DICTATING TO ANTIGRAVITY — Speak your prompt now...")
 
-    BUILTIN_WAKE_WORDS = ("computer", "jarvis", "friday", "stark")
+    BUILTIN_WAKE_WORDS = ("astro", "computer", "jarvis", "friday", "stark")
 
     def get_active_wake_words(self) -> List[str]:
-        mode = (self.wake_word_mode or "jarvis").strip().lower()
+        mode = (self.wake_word_mode or "astro").strip().lower()
         if mode == "custom":
             cw = re.sub(r"[^a-z\s]", "", (self.custom_wake_word or "").strip().lower()).strip()
-            return [cw] if cw else ["jarvis"]
+            return [cw] if cw else ["astro"]
         if mode in self.BUILTIN_WAKE_WORDS:
             return [mode]
-        return ["jarvis"]
+        return ["astro"]
 
     def set_wake_word_config(self, require: bool, mode: str, custom: str = "", reload_grammar: bool = True):
         self.require_wake_word = bool(require)
@@ -697,12 +834,24 @@ class KinectVoiceCommandEngine:
         for p, _ in PHRASE_TO_ACTION:
             if valid_phrase(p):
                 base_cmds.append(p)
+        self._phonetic_to_custom.clear()
         if self.extra_phrases_provider is not None:
             try:
                 for ep in self.extra_phrases_provider():
                     ep_clean = ep.strip().lower()
-                    if ep_clean and valid_phrase(ep_clean):
+                    if not ep_clean:
+                        continue
+                    if valid_phrase(ep_clean):
                         base_cmds.append(ep_clean)
+                    else:
+                        # Try brand-split / phonetic fallback so custom commands with OOV words still work
+                        alt = ep_clean
+                        for k, v in PCProgramLauncher.BRAND_SPLITS.items():
+                            alt = alt.replace(k, v)
+                        alt = re.sub(r"\bgrok\b", "grog", alt)
+                        if valid_phrase(alt):
+                            base_cmds.append(alt)
+                            self._phonetic_to_custom[alt] = ep_clean
             except Exception:
                 pass
         for app_key in self.app_launcher.app_map.keys():
@@ -710,20 +859,31 @@ class KinectVoiceCommandEngine:
                 base_cmds.append(f"open {app_key}")
                 base_cmds.append(f"launch {app_key}")
                 base_cmds.append(f"start {app_key}")
+                base_cmds.append(f"close {app_key}")
+                base_cmds.append(f"quit {app_key}")
+                base_cmds.append(f"exit {app_key}")
+        for alias_key in self.app_launcher.CLOSE_ALIASES.keys():
+            if valid_phrase(alias_key):
+                base_cmds.append(f"close {alias_key}")
+                base_cmds.append(f"quit {alias_key}")
+                base_cmds.append(f"exit {alias_key}")
 
-        phrases = ["[unk]"]
+        phrases = ["[unk]", "goodbye astro", "good bye astro"]
         for bw in self.BUILTIN_WAKE_WORDS:
             if valid_phrase(bw):
                 phrases.append(bw)
+                phrases.append(f"hey {bw}")
         active_wakes = [w for w in self.get_active_wake_words() if valid_phrase(w)]
         for w in active_wakes:
             phrases.append(w)
+            phrases.append(f"hey {w}")
 
         phrases.extend(base_cmds)
         if self.require_wake_word and active_wakes:
             for w in active_wakes:
                 for cmd in base_cmds:
                     phrases.append(f"{w} {cmd}")
+                    phrases.append(f"hey {w} {cmd}")
         return sorted(set(phrases))
 
     def request_grammar_reload(self):
@@ -770,6 +930,7 @@ class KinectVoiceCommandEngine:
 
         cmd_text = clean
         for w in wake_words:
+            cmd_text = re.sub(rf"\bhey\s+{re.escape(w)}\b", " ", cmd_text)
             cmd_text = re.sub(rf"\b{re.escape(w)}\b", " ", cmd_text)
         cmd_text = re.sub(r"\s+", " ", cmd_text).strip()
 
@@ -851,10 +1012,11 @@ class KinectVoiceCommandEngine:
         # 2. Active-App Context Voice Commands & Custom User Voice Commands
         if self.on_context_voice is not None:
             try:
+                mapped_cmd = self._phonetic_to_custom.get(cmd_text, cmd_text)
                 ctx_phrases = self.extra_phrases_provider() if self.extra_phrases_provider else []
                 for cp in sorted(ctx_phrases, key=len, reverse=True):
                     cp_l = cp.strip().lower()
-                    if cp_l and cp_l in cmd_text:
+                    if cp_l and (cp_l in cmd_text or cp_l in mapped_cmd):
                         action_key = f"ctx_voice:{cp_l}"
                         if action_key == self._last_trigger_action and (now - self._last_trigger_time) < 1.5:
                             return False
@@ -885,6 +1047,22 @@ class KinectVoiceCommandEngine:
                         self._wake_window_until = 0.0
                         self._play_confirm_beep()
                         self.on_command(f"app_launched:{launched_name}", f"open {target_spoken}")
+                        return True
+
+            m_close = re.search(r"\b(?:close|quit|exit)\s+([a-z\s]{2,40})$", cmd_text)
+            if m_close:
+                target_spoken = m_close.group(1).strip()
+                if target_spoken not in ("window", "this", "app", "application"):
+                    action_key = f"close_app:{target_spoken}"
+                    if action_key == self._last_trigger_action and (now - self._last_trigger_time) < 2.0:
+                        return False
+                    closed_name = self.app_launcher.close_by_spoken_name(target_spoken)
+                    if closed_name:
+                        self._last_trigger_action = action_key
+                        self._last_trigger_time = now
+                        self._wake_window_until = 0.0
+                        self._play_confirm_beep()
+                        self.on_command(f"app_closed:{closed_name}", f"close {target_spoken}")
                         return True
 
         return False
@@ -956,3 +1134,93 @@ class KinectVoiceCommandEngine:
 
     def stop(self):
         self._running = False
+
+
+class StarkVoiceResponder:
+    """
+    Non-blocking offline TTS & custom .WAV voice responder (Windows SAPI5 via pyttsx3).
+    """
+
+    def __init__(self):
+        self.enabled: bool = True
+        self.voice_name: str = ""
+        self.rate: int = 190
+        self.custom_wake_wav: str = ""
+        self._queue: "queue.Queue[Optional[str]]" = queue.Queue(maxsize=12)
+        self._running = True
+        self._thread = threading.Thread(target=self._worker, daemon=True)
+        self._thread.start()
+
+    @staticmethod
+    def list_voices() -> List[str]:
+        try:
+            import pyttsx3
+
+            eng = pyttsx3.init()
+            names = [str(v.name) for v in eng.getProperty("voices") if getattr(v, "name", None)]
+            eng.stop()
+            return names
+        except Exception:
+            return []
+
+    def speak(self, text: str):
+        if not self.enabled or not text.strip():
+            return
+        try:
+            self._queue.put_nowait(text.strip())
+        except queue.Full:
+            pass
+
+    def play_wake_response(self, default_text: str = "Yes?"):
+        if not self.enabled:
+            return
+        wav = (self.custom_wake_wav or "").strip()
+        if wav and os.path.exists(wav):
+            try:
+                winsound.PlaySound(wav, winsound.SND_FILENAME | winsound.SND_ASYNC)
+                return
+            except Exception:
+                pass
+        self.speak(default_text)
+
+    def _worker(self):
+        eng = None
+        last_voice = None
+        last_rate = None
+        try:
+            import pyttsx3
+
+            eng = pyttsx3.init()
+        except Exception:
+            eng = None
+
+        while self._running:
+            try:
+                txt = self._queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if txt is None:
+                break
+            if eng is None:
+                continue
+            try:
+                if self.voice_name and self.voice_name != last_voice:
+                    for v in eng.getProperty("voices"):
+                        if str(v.name) == self.voice_name:
+                            eng.setProperty("voice", v.id)
+                            last_voice = self.voice_name
+                            break
+                if self.rate != last_rate:
+                    eng.setProperty("rate", int(self.rate))
+                    last_rate = self.rate
+                eng.say(txt)
+                eng.runAndWait()
+            except Exception:
+                pass
+
+    def stop(self):
+        self._running = False
+        try:
+            self._queue.put_nowait(None)
+        except Exception:
+            pass
