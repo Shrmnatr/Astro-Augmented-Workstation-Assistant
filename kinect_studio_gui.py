@@ -239,6 +239,10 @@ class KinectStudioGUI:
         self._sos_hp = butter(4, 80.0, btype="highpass", fs=16000, output="sos")
         self._audio_in_stream: Optional[sd.InputStream] = None
         self._audio_out_stream: Optional[sd.OutputStream] = None
+        self.astro_assistant = AstroAssistant()
+        self.astro_speaking = False
+        self.astro_thinking = False
+        self._astro_dlg = None
 
         # Build UI and render window immediately (<0.3s startup)
         self._configure_styles()
@@ -325,10 +329,6 @@ class KinectStudioGUI:
         self.voice_responder.enabled = bool(self.voice_reply_var.get())
         self.voice_responder.voice_name = self.voice_tts_name_var.get()
         self.voice_responder.custom_wake_wav = self.voice_custom_wav_var.get()
-        self.astro_assistant = AstroAssistant()
-        self.astro_speaking = False
-        self.astro_thinking = False
-        self._astro_dlg = None
         self.voice_responder.on_speaking_state = lambda s: setattr(self, "astro_speaking", bool(s))
         voices = StarkVoiceResponder.list_voices()
         if hasattr(self, "tts_voice_combo") and voices:

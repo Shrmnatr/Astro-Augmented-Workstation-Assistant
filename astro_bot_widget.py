@@ -24,9 +24,9 @@ ASTRO_ISO_IMG_PATH = os.path.join(BASE_DIR, "assets", "astro-bot-iso.png")
 LEFT_EYE_NORM = (0.436, 0.543, 0.463, 0.659)
 RIGHT_EYE_NORM = (0.534, 0.543, 0.562, 0.664)
 
-# Exact normalized eye boxes inside cropped assets/astro-bot-iso.png (371x240)
-ISO_LEFT_EYE_NORM = (0.294, 0.596, 0.315, 0.696)
-ISO_RIGHT_EYE_NORM = (0.377, 0.633, 0.399, 0.733)
+# Exact normalized eye boxes inside cropped assets/astro-bot-iso.png (831x460)
+ISO_LEFT_EYE_NORM = (0.313, 0.528, 0.337, 0.641)
+ISO_RIGHT_EYE_NORM = (0.402, 0.535, 0.428, 0.648)
 
 EXPRESSIONS = (
     "happy",

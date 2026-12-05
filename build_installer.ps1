@@ -2,8 +2,10 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-Write-Host "1/3 Syntax check..."
-& .\.venv\Scripts\python.exe -m py_compile app_paths.py astro_bot_widget.py hand_mouse_engine.py voice_command_engine.py kinect_studio_gui.py
+Write-Host "1/3 Stopping running Astro instances & syntax check..."
+Get-Process Astro -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 400
+& .\.venv\Scripts\python.exe -m py_compile app_paths.py astro_assistant.py astro_bot_widget.py hand_mouse_engine.py voice_command_engine.py kinect_studio_gui.py
 
 Write-Host "2/3 Building standalone app with PyInstaller..."
 & .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean Astro.spec
