@@ -4327,7 +4327,7 @@ def show_astro_splash(root: tk.Tk) -> bool:
     card.pack(fill=tk.BOTH, expand=True)
 
     # Hovering & blinking Astro AI Assistant (official image, slow vertical hover + eye pointer tracking)
-    splash_bot = AstroBotCanvas(card, width=340, height=220, bg="#15171B", bob_px=7.0, track_pointer=True)
+    splash_bot = AstroBotCanvas(card, width=340, height=220, bg="#15171B", bob_px=7.0, track_pointer=True, variant="iso")
     splash_bot.pack(pady=(0, 8))
 
     tk.Label(

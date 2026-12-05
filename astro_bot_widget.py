@@ -18,10 +18,15 @@ from app_paths import get_resource_dir
 
 BASE_DIR = get_resource_dir()
 ASTRO_IMG_PATH = os.path.join(BASE_DIR, "assets", "astro-bot.png")
+ASTRO_ISO_IMG_PATH = os.path.join(BASE_DIR, "assets", "astro-bot-iso.png")
 
 # Exact normalized eye boxes inside cropped assets/astro-bot.png (479x223)
 LEFT_EYE_NORM = (0.436, 0.543, 0.463, 0.659)
 RIGHT_EYE_NORM = (0.534, 0.543, 0.562, 0.664)
+
+# Exact normalized eye boxes inside cropped assets/astro-bot-iso.png (371x240)
+ISO_LEFT_EYE_NORM = (0.294, 0.596, 0.315, 0.696)
+ISO_RIGHT_EYE_NORM = (0.377, 0.633, 0.399, 0.733)
 
 EXPRESSIONS = (
     "happy",
@@ -52,6 +57,7 @@ class AstroBotCanvas(tk.Canvas):
         is_active_fn: Optional[Callable[[], bool]] = None,
         on_click: Optional[Callable[[], None]] = None,
         fps_ms: int = 33,
+        variant: str = "front",
     ):
         super().__init__(parent, width=width, height=height, bg=bg, highlightthickness=0, bd=0)
         self.w = width
@@ -61,6 +67,13 @@ class AstroBotCanvas(tk.Canvas):
         self.is_active_fn = is_active_fn
         self.on_click = on_click
         self.fps_ms = fps_ms
+        self.variant = variant
+        if variant == "iso" and os.path.exists(ASTRO_ISO_IMG_PATH):
+            self._img_path = ASTRO_ISO_IMG_PATH
+            self._eye_boxes = (ISO_LEFT_EYE_NORM, ISO_RIGHT_EYE_NORM)
+        else:
+            self._img_path = ASTRO_IMG_PATH
+            self._eye_boxes = (LEFT_EYE_NORM, RIGHT_EYE_NORM)
         self._t0 = time.perf_counter()
         self._running = True
         self._next_blink = time.perf_counter() + 2.4
@@ -100,10 +113,10 @@ class AstroBotCanvas(tk.Canvas):
         self._expr_until = (time.perf_counter() + duration_sec) if duration_sec > 0 else 0.0
 
     def _load_image(self):
-        if not os.path.exists(ASTRO_IMG_PATH):
+        if not os.path.exists(self._img_path):
             return
         try:
-            pil = Image.open(ASTRO_IMG_PATH).convert("RGBA")
+            pil = Image.open(self._img_path).convert("RGBA")
             avail_w = max(16, self.w - 4)
             avail_h = max(12, int(self.h - self.bob_px * 2 - 4))
             pil.thumbnail((avail_w, avail_h), Image.LANCZOS)
@@ -203,8 +216,9 @@ class AstroBotCanvas(tk.Canvas):
             def _draw_smile(kind="smile"):
                 if self._img_h < 60:
                     return
-                mx = x0 + ((LEFT_EYE_NORM[2] + RIGHT_EYE_NORM[0]) * 0.5) * self._img_w + shift_x * 0.5
-                my = y0 + (RIGHT_EYE_NORM[3] + 0.045) * self._img_h + shift_y * 0.5
+                le, re = self._eye_boxes
+                mx = x0 + ((le[2] + re[0]) * 0.5) * self._img_w + shift_x * 0.5
+                my = y0 + (max(le[3], re[3]) + 0.045) * self._img_h + shift_y * 0.5
                 mw = self._img_w * 0.036
                 mh = self._img_h * 0.028
                 lw = max(1.5, int(self._img_h * 0.014))
@@ -218,7 +232,7 @@ class AstroBotCanvas(tk.Canvas):
                     self.create_oval(mx - r, my - r * 0.4, mx + r, my + r * 1.4, outline="#FFFFFF", width=lw, tags="eye_anim")
 
             if blinking:
-                for ex0, ey0, ex1, ey1 in (LEFT_EYE_NORM, RIGHT_EYE_NORM):
+                for ex0, ey0, ex1, ey1 in self._eye_boxes:
                     ecx = x0 + ((ex0 + ex1) * 0.5) * self._img_w + shift_x * 0.4
                     ecy = y0 + ((ey0 + ey1) * 0.5) * self._img_h + shift_y * 0.4
                     hw = (ex1 - ex0) * self._img_w * 0.46
@@ -227,7 +241,7 @@ class AstroBotCanvas(tk.Canvas):
                         fill="#FFFFFF", width=max(1.5, int(self._img_h * 0.016)), capstyle=tk.ROUND, tags="eye_anim",
                     )
             elif expr == "happy":
-                for ex0, ey0, ex1, ey1 in (LEFT_EYE_NORM, RIGHT_EYE_NORM):
+                for ex0, ey0, ex1, ey1 in self._eye_boxes:
                     lx0, ly0 = x0 + ex0 * self._img_w, y0 + ey0 * self._img_h
                     lx1, ly1 = x0 + ex1 * self._img_w, y0 + ey1 * self._img_h
                     self.create_arc(
@@ -240,7 +254,7 @@ class AstroBotCanvas(tk.Canvas):
                     )
                 _draw_smile("smile")
             elif expr == "wink":
-                for idx, (ex0, ey0, ex1, ey1) in enumerate((LEFT_EYE_NORM, RIGHT_EYE_NORM)):
+                for idx, (ex0, ey0, ex1, ey1) in enumerate(self._eye_boxes):
                     lx0, ly0 = x0 + ex0 * self._img_w, y0 + ey0 * self._img_h
                     lx1, ly1 = x0 + ex1 * self._img_w, y0 + ey1 * self._img_h
                     ecx = (lx0 + lx1) * 0.5 + shift_x
@@ -257,14 +271,14 @@ class AstroBotCanvas(tk.Canvas):
                         )
                 _draw_smile("smile")
             elif expr == "love":
-                for ex0, ey0, ex1, ey1 in (LEFT_EYE_NORM, RIGHT_EYE_NORM):
+                for ex0, ey0, ex1, ey1 in self._eye_boxes:
                     ecx = x0 + ((ex0 + ex1) * 0.5) * self._img_w + shift_x * 0.7
                     ecy = y0 + ((ey0 + ey1) * 0.5) * self._img_h + shift_y * 0.7
                     sz = (ey1 - ey0) * self._img_h * (0.48 + 0.06 * math.sin(t * 7.0))
                     _draw_heart(ecx, ecy, sz, "#FF6B8B")
                 _draw_smile("smile")
             elif expr == "surprised":
-                for ex0, ey0, ex1, ey1 in (LEFT_EYE_NORM, RIGHT_EYE_NORM):
+                for ex0, ey0, ex1, ey1 in self._eye_boxes:
                     lx0, ly0 = x0 + ex0 * self._img_w, y0 + ey0 * self._img_h
                     lx1, ly1 = x0 + ex1 * self._img_w, y0 + ey1 * self._img_h
                     ecx = (lx0 + lx1) * 0.5 + shift_x * 0.6
@@ -275,7 +289,7 @@ class AstroBotCanvas(tk.Canvas):
                     self.create_oval(ecx - r, ecy - r, ecx + r, ecy + r, fill="#FFFFFF", outline="", tags="eye_anim")
                 _draw_smile("o")
             elif expr == "focused":
-                for idx, (ex0, ey0, ex1, ey1) in enumerate((LEFT_EYE_NORM, RIGHT_EYE_NORM)):
+                for idx, (ex0, ey0, ex1, ey1) in enumerate(self._eye_boxes):
                     lx0, ly0 = x0 + ex0 * self._img_w, y0 + ey0 * self._img_h
                     lx1, ly1 = x0 + ex1 * self._img_w, y0 + ey1 * self._img_h
                     ecx = (lx0 + lx1) * 0.5 + shift_x
@@ -288,14 +302,14 @@ class AstroBotCanvas(tk.Canvas):
                         _draw_slot_pill(ecx, ecy, hw * 1.2, hh * 1.3, "#4D8DFF")
                     self.create_polygon(pts, smooth=True, fill="#FFFFFF", outline="", tags="eye_anim")
             elif expr == "sleepy":
-                for ex0, ey0, ex1, ey1 in (LEFT_EYE_NORM, RIGHT_EYE_NORM):
+                for ex0, ey0, ex1, ey1 in self._eye_boxes:
                     lx0, ly0 = x0 + ex0 * self._img_w, y0 + ey0 * self._img_h
                     lx1, ly1 = x0 + ex1 * self._img_w, y0 + ey1 * self._img_h
                     ecx = (lx0 + lx1) * 0.5 + shift_x * 0.3
                     ecy = (ly0 + ly1) * 0.5 + (ly1 - ly0) * 0.12 + shift_y * 0.3
                     _draw_slot_pill(ecx, ecy, (lx1 - lx0) * 0.44, (ly1 - ly0) * 0.14, "#D7E3F7")
             else:
-                for idx, (ex0, ey0, ex1, ey1) in enumerate((LEFT_EYE_NORM, RIGHT_EYE_NORM)):
+                for idx, (ex0, ey0, ex1, ey1) in enumerate(self._eye_boxes):
                     lx0, ly0 = x0 + ex0 * self._img_w, y0 + ey0 * self._img_h
                     lx1, ly1 = x0 + ex1 * self._img_w, y0 + ey1 * self._img_h
                     hw = (lx1 - lx0) * (0.40 if expr == "excited" else 0.36)
