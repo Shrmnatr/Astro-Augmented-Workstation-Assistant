@@ -41,8 +41,14 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "llm_provider": "gemini",
     "gemini_api_key": "",
     "gemini_model": "gemini-2.5-flash",
+    "gemini_web_search": True,
     "grok_api_key": "",
     "grok_model": "grok-3-mini",
+    "anthropic_api_key": "",
+    "anthropic_model": "claude-sonnet-4-20250514",
+    "custom_base_url": "http://localhost:11434/v1",
+    "custom_api_key": "",
+    "custom_model": "llama3.2",
     "elevenlabs_api_key": "",
     "elevenlabs_voice_id": "",
     "elevenlabs_voice_name": "",
@@ -68,6 +74,10 @@ def load_assistant_settings() -> Dict[str, Any]:
         cfg["gemini_api_key"] = os.environ.get("GEMINI_API_KEY", "")
     if not cfg.get("grok_api_key"):
         cfg["grok_api_key"] = os.environ.get("XAI_API_KEY", "")
+    if not cfg.get("anthropic_api_key"):
+        cfg["anthropic_api_key"] = os.environ.get("ANTHROPIC_API_KEY", "")
+    if not cfg.get("custom_api_key"):
+        cfg["custom_api_key"] = os.environ.get("OPENAI_API_KEY", "")
     if not cfg.get("elevenlabs_api_key"):
         cfg["elevenlabs_api_key"] = os.environ.get("ELEVENLABS_API_KEY", "")
     return cfg
@@ -253,15 +263,16 @@ class AstroAssistant:
             role = "user" if m["role"] == "user" else "model"
             contents.append({"role": role, "parts": [{"text": m["text"]}]})
 
-        payload = json.dumps(
-            {
-                "system_instruction": {
-                    "parts": [{"text": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT}]
-                },
-                "contents": contents,
-                "generationConfig": {"temperature": 0.7, "maxOutputTokens": 600},
-            }
-        ).encode("utf-8")
+        body: Dict[str, Any] = {
+            "system_instruction": {
+                "parts": [{"text": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT}]
+            },
+            "contents": contents,
+            "generationConfig": {"temperature": 0.7, "maxOutputTokens": 600},
+        }
+        if self.settings.get("gemini_web_search", True):
+            body["tools"] = [{"google_search": {}}]
+        payload = json.dumps(body).encode("utf-8")
 
         req = urllib.request.Request(
             url,
@@ -322,6 +333,75 @@ class AstroAssistant:
             raise RuntimeError(f"Grok returned no choices: {data}")
         return str(choices[0].get("message", {}).get("content", "")).strip()
 
+    def _call_openai_compat(self, messages: List[Dict[str, str]]) -> str:
+        base_url = (self.settings.get("custom_base_url") or "https://api.openai.com/v1").strip().rstrip("/")
+        key = (self.settings.get("custom_api_key") or "").strip()
+        model = (self.settings.get("custom_model") or "gpt-4o-mini").strip()
+
+        api_msgs = [{"role": "system", "content": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT}]
+        for m in messages:
+            api_msgs.append({"role": m["role"], "content": m["text"]})
+
+        payload = json.dumps(
+            {
+                "model": model,
+                "messages": api_msgs,
+                "temperature": 0.7,
+                "max_tokens": 600,
+            }
+        ).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
+
+        req = urllib.request.Request(f"{base_url}/chat/completions", data=payload, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="ignore")
+            raise RuntimeError(f"API error ({e.code}): {detail[:260]}")
+
+        choices = data.get("choices") or []
+        if not choices:
+            raise RuntimeError(f"Provider returned no choices: {data}")
+        return str(choices[0].get("message", {}).get("content", "")).strip()
+
+    def _call_anthropic(self, messages: List[Dict[str, str]]) -> str:
+        key = (self.settings.get("anthropic_api_key") or "").strip()
+        if not key:
+            raise ValueError("Anthropic API key is not configured. Open Astro Settings to add it.")
+        model = (self.settings.get("anthropic_model") or "claude-sonnet-4-20250514").strip()
+
+        payload = json.dumps(
+            {
+                "model": model,
+                "max_tokens": 600,
+                "system": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT,
+                "messages": [{"role": m["role"], "content": m["text"]} for m in messages],
+            }
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            "https://api.anthropic.com/v1/messages",
+            data=payload,
+            headers={
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="ignore")
+            raise RuntimeError(f"Claude API error ({e.code}): {detail[:260]}")
+
+        parts = data.get("content") or []
+        return "".join(str(p.get("text", "")) for p in parts if p.get("type") == "text").strip()
+
     def ask(
         self,
         user_text: str,
@@ -342,6 +422,10 @@ class AstroAssistant:
 
         if provider == "grok":
             raw_reply = self._call_grok(recent)
+        elif provider == "anthropic":
+            raw_reply = self._call_anthropic(recent)
+        elif provider == "openai_compat":
+            raw_reply = self._call_openai_compat(recent)
         else:
             raw_reply = self._call_gemini(recent)
 

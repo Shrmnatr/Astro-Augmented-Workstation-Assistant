@@ -330,6 +330,7 @@ class KinectStudioGUI:
         self.voice_responder.voice_name = self.voice_tts_name_var.get()
         self.voice_responder.custom_wake_wav = self.voice_custom_wav_var.get()
         self.voice_responder.on_speaking_state = lambda s: setattr(self, "astro_speaking", bool(s))
+        self.voice_engine.is_speaking_fn = lambda: self.astro_speaking
         voices = StarkVoiceResponder.list_voices()
         if hasattr(self, "tts_voice_combo") and voices:
             self.tts_voice_combo["values"] = voices
@@ -3387,8 +3388,14 @@ class KinectStudioGUI:
         provider_var = tk.StringVar(value=cfg.get("llm_provider", "gemini"))
         gem_key_var = tk.StringVar(value=cfg.get("gemini_api_key", ""))
         gem_mod_var = tk.StringVar(value=cfg.get("gemini_model", "gemini-2.5-flash"))
+        gem_web_var = tk.BooleanVar(value=bool(cfg.get("gemini_web_search", True)))
         grok_key_var = tk.StringVar(value=cfg.get("grok_api_key", ""))
         grok_mod_var = tk.StringVar(value=cfg.get("grok_model", "grok-3-mini"))
+        ant_key_var = tk.StringVar(value=cfg.get("anthropic_api_key", ""))
+        ant_mod_var = tk.StringVar(value=cfg.get("anthropic_model", "claude-sonnet-4-20250514"))
+        cust_url_var = tk.StringVar(value=cfg.get("custom_base_url", "http://localhost:11434/v1"))
+        cust_key_var = tk.StringVar(value=cfg.get("custom_api_key", ""))
+        cust_mod_var = tk.StringVar(value=cfg.get("custom_model", "llama3.2"))
 
         use_el_var = tk.BooleanVar(value=bool(cfg.get("use_elevenlabs", True)))
         el_key_var = tk.StringVar(value=cfg.get("elevenlabs_api_key", ""))
@@ -3397,24 +3404,34 @@ class KinectStudioGUI:
         el_mod_var = tk.StringVar(value=cfg.get("elevenlabs_model_id", "eleven_turbo_v2_5"))
         clone_name_var = tk.StringVar(value="Astro Custom Voice")
 
-        brain_box = tk.LabelFrame(cfg_tab, text=" AI Brain (Gemini / Grok) ", bg="#15171B", fg="#4D8DFF", font=("Segoe UI", 9, "bold"), padx=10, pady=8)
-        brain_box.pack(fill=tk.X, pady=(0, 10))
+        brain_box = tk.LabelFrame(cfg_tab, text=" AI Brain (Attach Any Assistant API) ", bg="#15171B", fg="#4D8DFF", font=("Segoe UI", 9, "bold"), padx=10, pady=8)
+        brain_box.pack(fill=tk.X, pady=(0, 8))
 
         prow = tk.Frame(brain_box, bg="#15171B")
         prow.pack(fill=tk.X, pady=2)
         tk.Label(prow, text="Active Brain:", fg="#ECEEF0", bg="#15171B", width=16, anchor="w").pack(side=tk.LEFT)
-        tk.Radiobutton(prow, text="Google Gemini", variable=provider_var, value="gemini", bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT, padx=(0, 14))
-        tk.Radiobutton(prow, text="xAI Grok", variable=provider_var, value="grok", bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT)
+        for p_lbl, p_val in (("Gemini", "gemini"), ("Grok", "grok"), ("Claude", "anthropic"), ("Any OpenAI / Local", "openai_compat")):
+            tk.Radiobutton(prow, text=p_lbl, variable=provider_var, value=p_val, bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT, padx=(0, 10))
 
         for lbl, kv, mv, models in (
             ("Gemini Key / Model:", gem_key_var, gem_mod_var, ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")),
             ("Grok Key / Model:", grok_key_var, grok_mod_var, ("grok-3-mini", "grok-3", "grok-2-latest")),
+            ("Claude Key / Model:", ant_key_var, ant_mod_var, ("claude-sonnet-4-20250514", "claude-3-7-sonnet-latest")),
         ):
             r = tk.Frame(brain_box, bg="#15171B")
-            r.pack(fill=tk.X, pady=3)
+            r.pack(fill=tk.X, pady=2)
             tk.Label(r, text=lbl, fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
-            tk.Entry(r, textvariable=kv, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=3)
-            ttk.Combobox(r, textvariable=mv, values=models, width=18).pack(side=tk.LEFT)
+            tk.Entry(r, textvariable=kv, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=2)
+            ttk.Combobox(r, textvariable=mv, values=models, width=20).pack(side=tk.LEFT)
+
+        r_cust = tk.Frame(brain_box, bg="#15171B")
+        r_cust.pack(fill=tk.X, pady=2)
+        tk.Label(r_cust, text="Custom URL/Key/Mod:", fg="#ECEEF0", bg="#15171B", width=18, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(r_cust, textvariable=cust_url_var, bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT, width=24).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4), ipady=2)
+        tk.Entry(r_cust, textvariable=cust_key_var, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT, width=14).pack(side=tk.LEFT, padx=(0, 4), ipady=2)
+        tk.Entry(r_cust, textvariable=cust_mod_var, bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT, width=14).pack(side=tk.LEFT, ipady=2)
+
+        tk.Checkbutton(brain_box, text="Enable Google Search Grounding for Gemini", variable=gem_web_var, bg="#15171B", fg="#9AA1AB", selectcolor="#0B0C0E", activebackground="#15171B").pack(anchor="w", pady=(2, 0))
 
         el_box = tk.LabelFrame(cfg_tab, text=" ElevenLabs Neural Voice & Cloning ", bg="#15171B", fg="#34D399", font=("Segoe UI", 9, "bold"), padx=10, pady=8)
         el_box.pack(fill=tk.X, pady=(0, 10))
@@ -3503,8 +3520,14 @@ class KinectStudioGUI:
                 "llm_provider": provider_var.get(),
                 "gemini_api_key": gem_key_var.get().strip(),
                 "gemini_model": gem_mod_var.get().strip(),
+                "gemini_web_search": bool(gem_web_var.get()),
                 "grok_api_key": grok_key_var.get().strip(),
                 "grok_model": grok_mod_var.get().strip(),
+                "anthropic_api_key": ant_key_var.get().strip(),
+                "anthropic_model": ant_mod_var.get().strip(),
+                "custom_base_url": cust_url_var.get().strip(),
+                "custom_api_key": cust_key_var.get().strip(),
+                "custom_model": cust_mod_var.get().strip(),
                 "use_elevenlabs": bool(use_el_var.get()),
                 "elevenlabs_api_key": el_key_var.get().strip(),
                 "elevenlabs_voice_id": el_vid_var.get().strip(),

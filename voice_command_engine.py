@@ -784,6 +784,9 @@ class KinectVoiceCommandEngine:
         self._dictation_mode_until = 0.0
         self._assistant_listen_until = 0.0
         self._assistant_listen_cb: Optional[Callable[[str], None]] = None
+        self.is_speaking_fn: Optional[Callable[[], bool]] = None
+        self.min_word_conf: float = 0.72
+        self._echo_cooldown_until: float = 0.0
         self._reload_grammar_requested = False
         self._phonetic_to_custom: Dict[str, str] = {}
 
@@ -900,8 +903,16 @@ class KinectVoiceCommandEngine:
     def feed_pcm16(self, pcm16_array: np.ndarray):
         if not self.enabled or not self.ready:
             return
+        now = time.perf_counter()
+        if self.is_speaking_fn is not None and self.is_speaking_fn():
+            self._echo_cooldown_until = now + 0.45
+            raw = b"\x00" * (pcm16_array.size * 2)
+        elif now < self._echo_cooldown_until:
+            raw = b"\x00" * (pcm16_array.size * 2)
+        else:
+            raw = pcm16_array.tobytes()
         try:
-            self._audio_queue.put_nowait(pcm16_array.tobytes())
+            self._audio_queue.put_nowait(raw)
         except queue.Full:
             pass
 
@@ -1083,7 +1094,9 @@ class KinectVoiceCommandEngine:
                 return
             model = vosk.Model(self.model_dir)
             rec = vosk.KaldiRecognizer(model, self.sample_rate, json.dumps(self.build_grammar_list(model)))
+            rec.SetWords(True)
             rec_free = vosk.KaldiRecognizer(model, self.sample_rate)
+            rec_free.SetWords(True)
             self.ready = True
             self.status_message = "🎙️ Voice Control ACTIVE"
         except Exception as e:
@@ -1095,6 +1108,7 @@ class KinectVoiceCommandEngine:
                 self._reload_grammar_requested = False
                 try:
                     rec = vosk.KaldiRecognizer(model, self.sample_rate, json.dumps(self.build_grammar_list(model)))
+                    rec.SetWords(True)
                 except Exception:
                     pass
 
@@ -1148,18 +1162,21 @@ class KinectVoiceCommandEngine:
 
             if rec.AcceptWaveform(data):
                 res = json.loads(rec.Result())
-                text = res.get("text", "")
-                if text:
+                text = res.get("text", "").strip()
+                words = res.get("result", [])
+                if text and "[unk]" not in text.split():
+                    if words:
+                        avg_conf = sum(float(w.get("conf", 1.0)) for w in words) / len(words)
+                        min_req = 0.78 if len(words) == 1 else self.min_word_conf
+                        if avg_conf < min_req:
+                            continue
                     self._match_and_dispatch(text, allow_app_launch=True)
             else:
                 part = json.loads(rec.PartialResult()).get("partial", "")
                 if part:
                     clean_p = part.replace("[unk]", "").strip()
-                    if clean_p:
-                        if self.on_partial is not None:
-                            self.on_partial(clean_p)
-                        if self._match_and_dispatch(clean_p, allow_app_launch=False):
-                            rec.Reset()
+                    if clean_p and self.on_partial is not None:
+                        self.on_partial(clean_p)
 
     def stop(self):
         self._running = False
