@@ -180,7 +180,7 @@ class KinectStudioGUI:
         self._canvas_size: Tuple[int, int] = (880, 640)
         self._box_drag_state: Optional[Dict[str, Any]] = None
         self.micro_mode: bool = False
-        self.start_in_micro_var = tk.BooleanVar(value=True)
+        self.start_in_micro_var = tk.BooleanVar(value=False)
         self.micro_win: Optional[tk.Toplevel] = None
         self.micro_canvas: Optional[tk.Canvas] = None
         self.micro_cmd_var = tk.StringVar(value="Idle — No Hand")
@@ -4199,7 +4199,7 @@ class KinectStudioGUI:
             self.voice_reply_var.set(d.get("voice_reply", True))
             self.voice_tts_name_var.set(d.get("voice_tts_name", ""))
             self.voice_custom_wav_var.set(d.get("voice_custom_wav", ""))
-            self.start_in_micro_var.set(d.get("start_in_micro", True))
+            self.start_in_micro_var.set(d.get("start_in_micro", False))
             self.hm_enabled_var.set(d.get("hm_enabled", True))
             self.hm_two_hand_only_var.set(d.get("hm_two_hand_only", False))
             self.hm_gesture_wake_var.set(d.get("hm_gesture_wake", True))
@@ -4226,6 +4226,11 @@ class KinectStudioGUI:
                 self.mic_source_var.set(d["mic_source"])
             if isinstance(d.get("window_geometry"), str) and "x" in d["window_geometry"]:
                 self.root.geometry(d["window_geometry"])
+            if not self.start_in_micro_var.get():
+                try:
+                    self.root.state("zoomed")
+                except Exception:
+                    pass
         except Exception:
             pass
 
