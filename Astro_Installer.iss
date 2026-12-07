@@ -1,7 +1,7 @@
 ; Inno Setup 6 Script for Astro — Augmented Workstation Assistant
 #define MyAppName "Astro - Augmented Workstation Assistant"
 #define MyAppShortName "Astro"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Astraxis Labs"
 #define MyAppExeName "Astro.exe"
 

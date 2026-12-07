@@ -5,6 +5,8 @@ Full-featured Digital Assistant Brain (Gemini & Grok) + ElevenLabs Neural Voice
 (custom Voice ID & Instant Voice Cloning) for Astro.
 """
 
+import base64
+import io
 import json
 import os
 import re
@@ -18,6 +20,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app_paths import get_data_dir, get_writable_config_path
 
+APP_VERSION = "1.1.0"
+GITHUB_REPO = "Shrmnatr/Astro-Augmented-Workstation-Assistant"
 ASSISTANT_SETTINGS_PATH = get_writable_config_path("astro_assistant_settings.json")
 NOTES_DIR = os.path.join(get_data_dir(), "notes")
 
@@ -56,6 +60,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "elevenlabs_stability": 0.45,
     "elevenlabs_similarity": 0.80,
     "use_elevenlabs": True,
+    "first_run_completed": False,
     "system_prompt": DEFAULT_SYSTEM_PROMPT,
 }
 
@@ -90,6 +95,49 @@ def save_assistant_settings(cfg: Dict[str, Any]):
             json.dump(cfg, f, indent=2)
     except Exception:
         pass
+
+
+def capture_screen_jpeg_b64(max_dim: int = 1280) -> str:
+    """Capture the primary screen as a downscaled base64 JPEG for Vision AI."""
+    from PIL import ImageGrab
+
+    img = ImageGrab.grab(all_screens=False).convert("RGB")
+    img.thumbnail((max_dim, max_dim))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=82)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def check_for_github_update(current_version: str = APP_VERSION) -> Dict[str, Any]:
+    """Query latest GitHub Release for Astro and compare semver tags."""
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(
+        url,
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "Astro-Updater"},
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    tag = str(data.get("tag_name", "")).lstrip("vV").strip()
+    html_url = str(data.get("html_url", f"https://github.com/{GITHUB_REPO}/releases"))
+    dl_url = html_url
+    for a in data.get("assets", []):
+        if str(a.get("name", "")).lower().endswith(".exe"):
+            dl_url = str(a.get("browser_download_url", html_url))
+            break
+
+    def _ver_tuple(v: str):
+        return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+    has_update = bool(tag and _ver_tuple(tag) > _ver_tuple(current_version))
+    return {
+        "has_update": has_update,
+        "latest_version": tag or current_version,
+        "current_version": current_version,
+        "release_url": html_url,
+        "download_url": dl_url,
+        "notes": str(data.get("body", "")).strip(),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -251,7 +299,26 @@ class AstroAssistant:
         with self._lock:
             self.history.clear()
 
-    def _call_gemini(self, messages: List[Dict[str, str]]) -> str:
+    def _build_openai_messages(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> List[Dict[str, Any]]:
+        api_msgs: List[Dict[str, Any]] = [
+            {"role": "system", "content": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT}
+        ]
+        for idx, m in enumerate(messages):
+            if image_b64 and idx == len(messages) - 1 and m["role"] == "user":
+                api_msgs.append(
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": m["text"]},
+                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+                        ],
+                    }
+                )
+            else:
+                api_msgs.append({"role": m["role"], "content": m["text"]})
+        return api_msgs
+
+    def _call_gemini(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         key = (self.settings.get("gemini_api_key") or "").strip()
         if not key:
             raise ValueError("Gemini API key is not configured. Open Astro Settings to add it.")
@@ -259,9 +326,12 @@ class AstroAssistant:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
 
         contents = []
-        for m in messages:
+        for idx, m in enumerate(messages):
             role = "user" if m["role"] == "user" else "model"
-            contents.append({"role": role, "parts": [{"text": m["text"]}]})
+            parts: List[Dict[str, Any]] = [{"text": m["text"]}]
+            if image_b64 and idx == len(messages) - 1 and m["role"] == "user":
+                parts.append({"inline_data": {"mime_type": "image/jpeg", "data": image_b64}})
+            contents.append({"role": role, "parts": parts})
 
         body: Dict[str, Any] = {
             "system_instruction": {
@@ -293,15 +363,12 @@ class AstroAssistant:
         parts = candidates[0].get("content", {}).get("parts", [])
         return "".join(str(p.get("text", "")) for p in parts).strip()
 
-    def _call_grok(self, messages: List[Dict[str, str]]) -> str:
+    def _call_grok(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         key = (self.settings.get("grok_api_key") or "").strip()
         if not key:
             raise ValueError("Grok (xAI) API key is not configured. Open Astro Settings to add it.")
         model = (self.settings.get("grok_model") or "grok-3-mini").strip()
-
-        api_msgs = [{"role": "system", "content": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT}]
-        for m in messages:
-            api_msgs.append({"role": m["role"], "content": m["text"]})
+        api_msgs = self._build_openai_messages(messages, image_b64=image_b64)
 
         payload = json.dumps(
             {
@@ -333,14 +400,11 @@ class AstroAssistant:
             raise RuntimeError(f"Grok returned no choices: {data}")
         return str(choices[0].get("message", {}).get("content", "")).strip()
 
-    def _call_openai_compat(self, messages: List[Dict[str, str]]) -> str:
+    def _call_openai_compat(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         base_url = (self.settings.get("custom_base_url") or "https://api.openai.com/v1").strip().rstrip("/")
         key = (self.settings.get("custom_api_key") or "").strip()
         model = (self.settings.get("custom_model") or "gpt-4o-mini").strip()
-
-        api_msgs = [{"role": "system", "content": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT}]
-        for m in messages:
-            api_msgs.append({"role": m["role"], "content": m["text"]})
+        api_msgs = self._build_openai_messages(messages, image_b64=image_b64)
 
         payload = json.dumps(
             {
@@ -367,18 +431,33 @@ class AstroAssistant:
             raise RuntimeError(f"Provider returned no choices: {data}")
         return str(choices[0].get("message", {}).get("content", "")).strip()
 
-    def _call_anthropic(self, messages: List[Dict[str, str]]) -> str:
+    def _call_anthropic(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         key = (self.settings.get("anthropic_api_key") or "").strip()
         if not key:
             raise ValueError("Anthropic API key is not configured. Open Astro Settings to add it.")
         model = (self.settings.get("anthropic_model") or "claude-sonnet-4-20250514").strip()
+
+        ant_msgs = []
+        for idx, m in enumerate(messages):
+            if image_b64 and idx == len(messages) - 1 and m["role"] == "user":
+                ant_msgs.append(
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}},
+                            {"type": "text", "text": m["text"]},
+                        ],
+                    }
+                )
+            else:
+                ant_msgs.append({"role": m["role"], "content": m["text"]})
 
         payload = json.dumps(
             {
                 "model": model,
                 "max_tokens": 600,
                 "system": self.settings.get("system_prompt") or DEFAULT_SYSTEM_PROMPT,
-                "messages": [{"role": m["role"], "content": m["text"]} for m in messages],
+                "messages": ant_msgs,
             }
         ).encode("utf-8")
 
@@ -406,10 +485,11 @@ class AstroAssistant:
         self,
         user_text: str,
         on_action: Optional[Callable[[Dict[str, Any]], None]] = None,
+        image_b64: Optional[str] = None,
     ) -> Tuple[str, List[Dict[str, Any]]]:
         """
-        Send user_text to the configured LLM (Gemini or Grok), parse & execute any
-        [ACTION: ...] directives, and return (clean_spoken_reply, executed_actions).
+        Send user_text (plus optional screen/image base64) to the configured LLM,
+        parse & execute any [ACTION: ...] directives, and return (reply, actions).
         """
         prompt = (user_text or "").strip()
         if not prompt:
@@ -421,13 +501,13 @@ class AstroAssistant:
             provider = (self.settings.get("llm_provider") or "gemini").strip().lower()
 
         if provider == "grok":
-            raw_reply = self._call_grok(recent)
+            raw_reply = self._call_grok(recent, image_b64=image_b64)
         elif provider == "anthropic":
-            raw_reply = self._call_anthropic(recent)
+            raw_reply = self._call_anthropic(recent, image_b64=image_b64)
         elif provider == "openai_compat":
-            raw_reply = self._call_openai_compat(recent)
+            raw_reply = self._call_openai_compat(recent, image_b64=image_b64)
         else:
-            raw_reply = self._call_gemini(recent)
+            raw_reply = self._call_gemini(recent, image_b64=image_b64)
 
         actions: List[Dict[str, Any]] = []
         for match in _ACTION_RE.finditer(raw_reply):

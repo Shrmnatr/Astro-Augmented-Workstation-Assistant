@@ -40,7 +40,10 @@ from hand_mouse_engine import (
 )
 from astro_bot_widget import AstroBotCanvas
 from astro_assistant import (
+    APP_VERSION,
     AstroAssistant,
+    capture_screen_jpeg_b64,
+    check_for_github_update,
     clone_elevenlabs_voice,
     list_elevenlabs_voices,
     load_assistant_settings,
@@ -344,6 +347,10 @@ class KinectStudioGUI:
         self._start_audio_engine()
         self.sensor_thread = threading.Thread(target=self._sensor_loop, daemon=True)
         self.sensor_thread.start()
+        self.hotkey_thread = threading.Thread(target=self._global_hotkey_loop, daemon=True)
+        self.hotkey_thread.start()
+        if not load_assistant_settings().get("first_run_completed", False):
+            self.root.after(700, self._show_onboarding_wizard)
 
     def _configure_styles(self):
         style = ttk.Style()
@@ -391,7 +398,7 @@ class KinectStudioGUI:
 
         tk.Button(
             top_bar,
-            text="💬 Ask Astro",
+            text="💬 Ask Astro (Ctrl+Alt+A)",
             command=self._open_astro_assistant,
             bg="#1A1D23",
             fg="#4D8DFF",
@@ -403,6 +410,36 @@ class KinectStudioGUI:
             pady=3,
             cursor="hand2",
         ).pack(side=tk.LEFT, padx=(10, 0), pady=8)
+
+        tk.Button(
+            top_bar,
+            text="🧙 Setup",
+            command=self._show_onboarding_wizard,
+            bg="#1A1D23",
+            fg="#34D399",
+            activebackground="#2563EB",
+            activeforeground="#FFFFFF",
+            font=("Segoe UI", 8, "bold"),
+            relief=tk.FLAT,
+            padx=7,
+            pady=3,
+            cursor="hand2",
+        ).pack(side=tk.LEFT, padx=(6, 0), pady=8)
+
+        tk.Button(
+            top_bar,
+            text="🔄 Updates",
+            command=self._check_updates_async,
+            bg="#1A1D23",
+            fg="#9AA1AB",
+            activebackground="#2563EB",
+            activeforeground="#FFFFFF",
+            font=("Segoe UI", 8, "bold"),
+            relief=tk.FLAT,
+            padx=7,
+            pady=3,
+            cursor="hand2",
+        ).pack(side=tk.LEFT, padx=(6, 0), pady=8)
 
         self.controls_visible = True
         self.toggle_controls_btn = tk.Button(
@@ -467,6 +504,31 @@ class KinectStudioGUI:
 
         self.body_paned.add(self.left_panel, minsize=260, stretch="always")
         self.body_paned.add(self.right_panel, minsize=300, width=445, stretch="never")
+
+        # Quick Mode Presets Bar for 1-click workflow switching
+        preset_bar = tk.Frame(self.right_panel, bg="#111317", padx=8, pady=5)
+        preset_bar.pack(fill=tk.X)
+        tk.Label(preset_bar, text="QUICK:", font=("Consolas", 8, "bold"), fg="#9AA1AB", bg="#111317").pack(side=tk.LEFT, padx=(0, 6))
+        for q_lbl, q_mode in (
+            ("📹 Video Call", "video"),
+            ("🖐️ Hand Mouse", "hand"),
+            ("🧊 3D Scan", "scan"),
+            ("💬 Assistant", "assistant"),
+        ):
+            tk.Button(
+                preset_bar,
+                text=q_lbl,
+                command=lambda m=q_mode: self._apply_quick_mode(m),
+                bg="#1A1D23",
+                fg="#ECEEF0",
+                activebackground="#4D8DFF",
+                activeforeground="#FFFFFF",
+                font=("Segoe UI", 8, "bold"),
+                relief=tk.FLAT,
+                padx=7,
+                pady=2,
+                cursor="hand2",
+            ).pack(side=tk.LEFT, padx=2)
 
         self.notebook = ttk.Notebook(self.right_panel)
         notebook = self.notebook
@@ -3322,24 +3384,28 @@ class KinectStudioGUI:
         entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7, padx=(0, 8))
         entry.focus_set()
 
-        def _send_prompt(text_override: Optional[str] = None):
+        hands_free_var = tk.BooleanVar(value=False)
+
+        def _send_prompt(text_override: Optional[str] = None, image_b64: Optional[str] = None):
             q = (text_override if text_override is not None else prompt_var.get()).strip()
+            if not q and image_b64:
+                q = "Look at my screen and tell me what you see or how you can help."
             if not q:
                 return
             if text_override is None:
                 prompt_var.set("")
-            _append("You", q, "user")
+            _append("You", f"{'[Screen Attached] ' if image_b64 else ''}{q}", "user")
             self.astro_thinking = True
             bot.set_expression("focused", 0.0)
             status_var.set("Astro is thinking...")
 
             def _worker():
                 try:
-                    reply, actions = self.astro_assistant.ask(q, on_action=self._run_astro_action)
+                    reply, actions = self.astro_assistant.ask(q, on_action=self._run_astro_action, image_b64=image_b64)
                     def _ui_ok():
                         self.astro_thinking = False
                         bot.set_expression("happy", 2.2)
-                        status_var.set("Ready")
+                        status_var.set("Listening (Hands-Free)..." if hands_free_var.get() else "Ready")
                         if dlg.winfo_exists():
                             _append("Astro", reply, "astro")
                             if actions:
@@ -3359,20 +3425,41 @@ class KinectStudioGUI:
 
             threading.Thread(target=_worker, daemon=True).start()
 
+        def _send_with_screen():
+            try:
+                b64 = capture_screen_jpeg_b64()
+                _send_prompt(image_b64=b64)
+            except Exception as exc:
+                _append("System", f"Screen capture failed: {exc}", "meta")
+
         def _talk_once():
             if self.voice_engine is None or not self.voice_engine.ready:
                 _append("System", "Offline voice mic model is not ready yet.", "meta")
                 return
+            cont = bool(hands_free_var.get())
             bot.set_expression("curious", 0.0)
-            status_var.set("🎙️ Listening — speak to Astro now...")
+            status_var.set("🎙️ Hands-Free Conversation Active (say 'goodbye' to stop)" if cont else "🎙️ Listening — speak to Astro now...")
             self.voice_engine.start_assistant_listen(
                 lambda spoken: self.root.after(0, lambda s=spoken: _send_prompt(s)),
-                timeout_sec=12.0,
+                timeout_sec=14.0 if cont else 12.0,
+                continuous=cont,
             )
 
         entry.bind("<Return>", lambda _e: _send_prompt())
-        self._make_action_btn(input_row, "Send", _send_prompt, "#4D8DFF", "#FFFFFF").pack(side=tk.LEFT, padx=(0, 6))
-        self._make_action_btn(input_row, "🎤 Talk", _talk_once, "#1A1D23", "#34D399").pack(side=tk.LEFT, padx=(0, 6))
+        self._make_action_btn(input_row, "Send", _send_prompt, "#4D8DFF", "#FFFFFF").pack(side=tk.LEFT, padx=(0, 4))
+        self._make_action_btn(input_row, "👁️ Screen", _send_with_screen, "#1A1D23", "#FFB347").pack(side=tk.LEFT, padx=(0, 4))
+        self._make_action_btn(input_row, "🎤 Talk", _talk_once, "#1A1D23", "#34D399").pack(side=tk.LEFT, padx=(0, 4))
+        tk.Checkbutton(
+            input_row,
+            text="Hands-Free",
+            variable=hands_free_var,
+            command=lambda: self.voice_engine.stop_assistant_listen() if (not hands_free_var.get() and self.voice_engine) else None,
+            bg="#15171B",
+            fg="#9AA1AB",
+            selectcolor="#0B0C0E",
+            activebackground="#15171B",
+            font=("Segoe UI", 8),
+        ).pack(side=tk.LEFT, padx=(0, 4))
         self._make_action_btn(
             input_row,
             "Clear",
@@ -3549,6 +3636,177 @@ class KinectStudioGUI:
         btn_cfg.pack(fill=tk.X, pady=(6, 0))
         self._make_action_btn(btn_cfg, "🔊 Test Astro Voice", _test_voice, "#1A1D23", "#34D399").pack(side=tk.LEFT)
         self._make_action_btn(btn_cfg, "💾 Save Voice & Brain Settings", _save_cfg, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
+
+    def _apply_quick_mode(self, mode: str):
+        """1-click workflow preset switcher for Video Call, Hand Mouse, 3D Scan, or Assistant."""
+        def _select_tab(key: str):
+            if not hasattr(self, "notebook"):
+                return
+            for idx in range(self.notebook.index("end")):
+                if key in self.notebook.tab(idx, "text").lower():
+                    self.notebook.select(idx)
+                    break
+
+        if mode == "video":
+            self.mode_var.set(self.CAMERA_MODES[1])  # Portrait Bokeh
+            if self.hm_engine is not None:
+                self.hm_engine.set_active(False)
+            _select_tab("camera")
+            self.status_bar_lbl.config(text="Quick Mode: Video Call (Portrait Bokeh)", fg="#4D8DFF")
+        elif mode == "hand":
+            self.hm_enabled_var.set(True)
+            if self.hm_engine is not None:
+                self.hm_engine.set_active(True)
+            _select_tab("hand")
+            self.status_bar_lbl.config(text="Quick Mode: Hand Mouse Gesture Control Active", fg="#34D399")
+        elif mode == "scan":
+            _select_tab("3d")
+            self.status_bar_lbl.config(text="Quick Mode: 3D Scanner Ready", fg="#4D8DFF")
+        elif mode == "assistant":
+            self._open_astro_assistant()
+
+    def _summon_astro_hotkey(self):
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self._open_astro_assistant()
+        except Exception:
+            pass
+
+    def _global_hotkey_loop(self):
+        """Listen for Ctrl+Alt+A (id=1) and Ctrl+Shift+Space (id=2) to summon Astro from any app."""
+        try:
+            import ctypes.wintypes as wt
+
+            user32 = ctypes.windll.user32
+            MOD_ALT, MOD_CONTROL, MOD_SHIFT = 0x0001, 0x0002, 0x0004
+            user32.RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT, 0x41)       # Ctrl+Alt+A
+            user32.RegisterHotKey(None, 2, MOD_CONTROL | MOD_SHIFT, 0x20)     # Ctrl+Shift+Space
+            msg = wt.MSG()
+            while self.running:
+                if user32.PeekMessageW(ctypes.byref(msg), None, 0x0312, 0x0312, 1):
+                    self.root.after(0, self._summon_astro_hotkey)
+                time.sleep(0.08)
+            user32.UnregisterHotKey(None, 1)
+            user32.UnregisterHotKey(None, 2)
+        except Exception:
+            pass
+
+    def _check_updates_async(self):
+        self.status_bar_lbl.config(text=f"Checking GitHub Releases (current v{APP_VERSION})...", fg="#4D8DFF")
+
+        def _w():
+            try:
+                info = check_for_github_update(APP_VERSION)
+                def _ui():
+                    if info["has_update"]:
+                        if messagebox.askyesno(
+                            "Astro Update Available",
+                            f"Astro v{info['latest_version']} is available (you have v{info['current_version']}).\n\nDownload the new Windows installer now?",
+                            parent=self.root,
+                        ):
+                            webbrowser.open(info["download_url"])
+                    else:
+                        self.status_bar_lbl.config(text=f"Astro v{APP_VERSION} is up to date", fg="#34D399")
+                        messagebox.showinfo("Up to Date", f"You are running the latest version (v{APP_VERSION}).", parent=self.root)
+                self.root.after(0, _ui)
+            except Exception as exc:
+                self.root.after(0, lambda e=str(exc): messagebox.showwarning("Update Check", f"Could not reach GitHub Releases:\n{e}", parent=self.root))
+
+        threading.Thread(target=_w, daemon=True).start()
+
+    def _show_onboarding_wizard(self):
+        cfg = load_assistant_settings()
+        wiz = tk.Toplevel(self.root)
+        wiz.title("Welcome to Astro — Quick Setup Wizard")
+        wiz.configure(bg="#0B0C0E")
+        wiz.geometry("600x540")
+        wiz.transient(self.root)
+        wiz.attributes("-topmost", True)
+        ico_path = os.path.join(RESOURCE_DIR, "assets", "astro-bot.ico")
+        if os.path.exists(ico_path):
+            try:
+                wiz.iconbitmap(ico_path)
+            except Exception:
+                pass
+
+        card = tk.Frame(wiz, bg="#15171B", highlightbackground="#2B2F36", highlightthickness=1, padx=20, pady=16)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+        hdr = tk.Frame(card, bg="#15171B")
+        hdr.pack(fill=tk.X, pady=(0, 10))
+        AstroBotCanvas(hdr, width=108, height=70, bg="#15171B", bob_px=3.0).pack(side=tk.LEFT, padx=(0, 12))
+        ht = tk.Frame(hdr, bg="#15171B")
+        ht.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        tk.Label(ht, text="WELCOME TO ASTRO", font=("Segoe UI", 14, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
+        tk.Label(ht, text="Works with any USB Webcam & Mic — Kinect / RealSense optional", font=("Segoe UI", 9), fg="#4D8DFF", bg="#15171B").pack(anchor="w")
+
+        # Step 1: Hardware
+        s1 = tk.LabelFrame(card, text=" 1. Hardware Detected ", bg="#15171B", fg="#34D399", font=("Segoe UI", 9, "bold"), padx=10, pady=6)
+        s1.pack(fill=tk.X, pady=(0, 8))
+        cam_txt = self.camera_source_var.get() if hasattr(self, "camera_source_var") else "Webcam / Sensor Auto"
+        mic_txt = getattr(self, "active_mic_name", "System Default Mic")
+        tk.Label(s1, text=f"Camera: {cam_txt}\nMic: {mic_txt}", justify=tk.LEFT, fg="#ECEEF0", bg="#15171B", font=("Segoe UI", 9)).pack(anchor="w")
+
+        # Step 2: AI Brain
+        s2 = tk.LabelFrame(card, text=" 2. AI Assistant Brain (Optional) ", bg="#15171B", fg="#4D8DFF", font=("Segoe UI", 9, "bold"), padx=10, pady=6)
+        s2.pack(fill=tk.X, pady=(0, 8))
+        prov_v = tk.StringVar(value=cfg.get("llm_provider", "gemini"))
+        pr = tk.Frame(s2, bg="#15171B")
+        pr.pack(fill=tk.X)
+        for lbl, val in (("Gemini", "gemini"), ("Grok", "grok"), ("Claude", "anthropic"), ("Local / Custom", "openai_compat")):
+            tk.Radiobutton(pr, text=lbl, variable=prov_v, value=val, bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT, padx=(0, 10))
+        key_v = tk.StringVar(value=cfg.get(f"{prov_v.get()}_api_key", "") if prov_v.get() != "openai_compat" else cfg.get("custom_api_key", ""))
+        kr = tk.Frame(s2, bg="#15171B")
+        kr.pack(fill=tk.X, pady=(4, 0))
+        tk.Label(kr, text="API Key:", fg="#ECEEF0", bg="#15171B", width=9, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(kr, textvariable=key_v, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6), ipady=3)
+        self._make_action_btn(kr, "Get Free Gemini Key", lambda: webbrowser.open("https://aistudio.google.com/apikey"), "#1A1D23", "#4D8DFF").pack(side=tk.LEFT)
+
+        # Step 3: Voice
+        s3 = tk.LabelFrame(card, text=" 3. Astro's Voice ", bg="#15171B", fg="#FFB347", font=("Segoe UI", 9, "bold"), padx=10, pady=6)
+        s3.pack(fill=tk.X, pady=(0, 10))
+        el_k = tk.StringVar(value=cfg.get("elevenlabs_api_key", ""))
+        el_v = tk.StringVar(value=cfg.get("elevenlabs_voice_id", ""))
+        er1 = tk.Frame(s3, bg="#15171B")
+        er1.pack(fill=tk.X, pady=2)
+        tk.Label(er1, text="ElevenLabs Key:", fg="#ECEEF0", bg="#15171B", width=14, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(er1, textvariable=el_k, show="*", bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=2)
+        er2 = tk.Frame(s3, bg="#15171B")
+        er2.pack(fill=tk.X, pady=2)
+        tk.Label(er2, text="Voice ID:", fg="#ECEEF0", bg="#15171B", width=14, anchor="w").pack(side=tk.LEFT)
+        tk.Entry(er2, textvariable=el_v, bg="#0B0C0E", fg="#FFFFFF", insertbackground="#FFFFFF", relief=tk.FLAT).pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=2)
+        tk.Label(s3, text="Leave blank to use built-in offline Windows voice anytime.", fg="#9AA1AB", bg="#15171B", font=("Segoe UI", 8)).pack(anchor="w")
+
+        def _finish():
+            nc = dict(load_assistant_settings())
+            p = prov_v.get()
+            nc["llm_provider"] = p
+            if key_v.get().strip():
+                if p == "gemini":
+                    nc["gemini_api_key"] = key_v.get().strip()
+                elif p == "grok":
+                    nc["grok_api_key"] = key_v.get().strip()
+                elif p == "anthropic":
+                    nc["anthropic_api_key"] = key_v.get().strip()
+                else:
+                    nc["custom_api_key"] = key_v.get().strip()
+            if el_k.get().strip():
+                nc["elevenlabs_api_key"] = el_k.get().strip()
+            if el_v.get().strip():
+                nc["elevenlabs_voice_id"] = el_v.get().strip()
+                nc["use_elevenlabs"] = True
+            nc["first_run_completed"] = True
+            save_assistant_settings(nc)
+            self.astro_assistant.reload_settings()
+            if self.voice_responder is not None:
+                self.voice_responder._load_elevenlabs_settings()
+            wiz.destroy()
+
+        br = tk.Frame(card, bg="#15171B")
+        br.pack(fill=tk.X)
+        self._make_action_btn(br, "Skip for Now", _finish, "#1A1D23", "#9AA1AB").pack(side=tk.LEFT)
+        self._make_action_btn(br, "Save & Start Using Astro", _finish, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
 
     def _toggle_cam_advanced(self):
         self._cam_adv_open = not self._cam_adv_open

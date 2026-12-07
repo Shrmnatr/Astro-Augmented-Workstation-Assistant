@@ -895,10 +895,16 @@ class KinectVoiceCommandEngine:
         self.app_launcher.rebuild_index()
         self._reload_grammar_requested = True
 
-    def start_assistant_listen(self, callback: Callable[[str], None], timeout_sec: float = 12.0):
-        """Capture one unconstrained spoken sentence via Vosk and pass it to callback(text)."""
+    def start_assistant_listen(self, callback: Callable[[str], None], timeout_sec: float = 12.0, continuous: bool = False):
+        """Capture unconstrained spoken sentence(s) via Vosk and pass to callback(text)."""
         self._assistant_listen_cb = callback
+        self._assistant_continuous = bool(continuous)
         self._assistant_listen_until = time.perf_counter() + max(3.0, timeout_sec)
+
+    def stop_assistant_listen(self):
+        self._assistant_continuous = False
+        self._assistant_listen_until = 0.0
+        self._assistant_listen_cb = None
 
     def feed_pcm16(self, pcm16_array: np.ndarray):
         if not self.enabled or not self.ready:
@@ -1127,8 +1133,13 @@ class KinectVoiceCommandEngine:
                     spoken_prompt = res.get("text", "").strip()
                     if len(spoken_prompt) >= 2:
                         cb = self._assistant_listen_cb
-                        self._assistant_listen_until = 0.0
-                        self._assistant_listen_cb = None
+                        if spoken_prompt.lower() in ("goodbye", "goodbye astro", "thanks astro", "thank you astro", "stop listening"):
+                            self.stop_assistant_listen()
+                        elif not getattr(self, "_assistant_continuous", False):
+                            self._assistant_listen_until = 0.0
+                            self._assistant_listen_cb = None
+                        else:
+                            self._assistant_listen_until = time.perf_counter() + 14.0
                         self._play_confirm_beep()
                         rec.Reset()
                         rec_free.Reset()
@@ -1323,3 +1334,6 @@ class StarkVoiceResponder:
             self._queue.put_nowait(None)
         except Exception:
             pass
+
+
+AstroVoiceResponder = StarkVoiceResponder
