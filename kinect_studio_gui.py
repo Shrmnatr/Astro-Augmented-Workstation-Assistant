@@ -3474,7 +3474,7 @@ class KinectStudioGUI:
 
         provider_var = tk.StringVar(value=cfg.get("llm_provider", "gemini"))
         gem_key_var = tk.StringVar(value=cfg.get("gemini_api_key", ""))
-        gem_mod_var = tk.StringVar(value=cfg.get("gemini_model", "gemini-2.5-flash"))
+        gem_mod_var = tk.StringVar(value=cfg.get("gemini_model", "gemini-3.5-flash-lite"))
         gem_web_var = tk.BooleanVar(value=bool(cfg.get("gemini_web_search", True)))
         grok_key_var = tk.StringVar(value=cfg.get("grok_api_key", ""))
         grok_mod_var = tk.StringVar(value=cfg.get("grok_model", "grok-3-mini"))
@@ -3501,7 +3501,7 @@ class KinectStudioGUI:
             tk.Radiobutton(prow, text=p_lbl, variable=provider_var, value=p_val, bg="#15171B", fg="#FFFFFF", selectcolor="#0B0C0E", activebackground="#15171B").pack(side=tk.LEFT, padx=(0, 10))
 
         for lbl, kv, mv, models in (
-            ("Gemini Key / Model:", gem_key_var, gem_mod_var, ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")),
+            ("Gemini Key / Model:", gem_key_var, gem_mod_var, ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-pro", "gemini-2.5-pro")),
             ("Grok Key / Model:", grok_key_var, grok_mod_var, ("grok-3-mini", "grok-3", "grok-2-latest")),
             ("Claude Key / Model:", ant_key_var, ant_mod_var, ("claude-sonnet-4-20250514", "claude-3-7-sonnet-latest")),
         ):

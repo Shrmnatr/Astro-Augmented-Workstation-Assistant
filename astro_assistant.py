@@ -44,7 +44,7 @@ DEFAULT_SYSTEM_PROMPT = (
 DEFAULT_SETTINGS: Dict[str, Any] = {
     "llm_provider": "gemini",
     "gemini_api_key": "",
-    "gemini_model": "gemini-2.5-flash",
+    "gemini_model": "gemini-3.5-flash-lite",
     "gemini_web_search": True,
     "grok_api_key": "",
     "grok_model": "grok-3-mini",
@@ -77,6 +77,8 @@ def load_assistant_settings() -> Dict[str, Any]:
             pass
     if not cfg.get("gemini_api_key"):
         cfg["gemini_api_key"] = os.environ.get("GEMINI_API_KEY", "")
+    if cfg.get("gemini_model") in ("gemini-2.5-flash", "gemini-2.0-flash", ""):
+        cfg["gemini_model"] = "gemini-3.5-flash-lite"
     if not cfg.get("grok_api_key"):
         cfg["grok_api_key"] = os.environ.get("XAI_API_KEY", "")
     if not cfg.get("anthropic_api_key"):
@@ -322,7 +324,7 @@ class AstroAssistant:
         key = (self.settings.get("gemini_api_key") or "").strip()
         if not key:
             raise ValueError("Gemini API key is not configured. Open Astro Settings to add it.")
-        model = (self.settings.get("gemini_model") or "gemini-2.5-flash").strip()
+        model = (self.settings.get("gemini_model") or "gemini-3.5-flash-lite").strip()
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
 
         contents = []
