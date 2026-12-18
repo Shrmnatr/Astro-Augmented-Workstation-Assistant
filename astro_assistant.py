@@ -6,9 +6,11 @@ Full-featured Digital Assistant Brain (Gemini & Grok) + ElevenLabs Neural Voice
 """
 
 import base64
+import ctypes
 import io
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -18,12 +20,58 @@ import uuid
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from app_paths import get_data_dir, get_writable_config_path
+from app_paths import get_data_dir, get_resource_dir, get_writable_config_path
 
 APP_VERSION = "1.1.0"
 GITHUB_REPO = "Shrmnatr/Astro-Augmented-Workstation-Assistant"
 ASSISTANT_SETTINGS_PATH = get_writable_config_path("astro_assistant_settings.json")
 NOTES_DIR = os.path.join(get_data_dir(), "notes")
+BUNDLED_SFX_DIR = os.path.join(get_resource_dir(), "assets", "sfx")
+EXTERNAL_SFX_DIR = r"D:\Users\Owner\Desktop\Life-Trac\Projects\AI Projects\Custom Assistant\Astro Voice and Sound Effects"
+
+_SFX_KEYWORDS = {
+    "wake": ("Warm robot wake", "Two quick risin"),
+    "open": ("Quick robot pow", "Two quick risin", "Cheerful R2-D2"),
+    "close": ("Two descending",),
+    "click": ("Single short cl",),
+    "happy": ("Cheerful R2-D2", "Excited R2-D2", "Robot laughing"),
+    "excited": ("Excited R2-D2", "Long rising"),
+    "error": ("Sad droid warbl",),
+    "reveal": ("MAGShim-Epic",),
+}
+
+
+def _find_sfx_file(category: str) -> Optional[str]:
+    keywords = _SFX_KEYWORDS.get(category.lower(), _SFX_KEYWORDS["open"])
+    candidates: List[str] = []
+    for folder in (BUNDLED_SFX_DIR, EXTERNAL_SFX_DIR):
+        if os.path.isdir(folder):
+            for fname in os.listdir(folder):
+                if fname.lower().endswith((".mp3", ".wav")):
+                    if any(k.lower() in fname.lower() for k in keywords):
+                        candidates.append(os.path.join(folder, fname))
+            if candidates:
+                break
+    return random.choice(candidates) if candidates else None
+
+
+def play_robot_sfx(category: str = "open"):
+    """Play an appropriate Astro robot sound effect (.mp3/.wav) asynchronously via Windows MCI."""
+    path = _find_sfx_file(category)
+    if not path or not os.path.exists(path):
+        return
+
+    def _worker():
+        alias = f"astrosfx_{uuid.uuid4().hex[:8]}"
+        try:
+            mci = ctypes.windll.winmm.mciSendStringW
+            mci(f'open "{path}" type mpegvideo alias {alias}', None, 0, None)
+            mci(f"play {alias} wait", None, 0, None)
+            mci(f"close {alias}", None, 0, None)
+        except Exception:
+            pass
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are Astro, an intelligent, upbeat, 3D-rendered AI Augmented Workstation Assistant "

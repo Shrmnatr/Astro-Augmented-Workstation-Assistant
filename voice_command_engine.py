@@ -1126,21 +1126,27 @@ class KinectVoiceCommandEngine:
             if not self.enabled:
                 continue
 
+            # Keep Alexa-style listen window alive while Astro is still speaking his reply
+            if self._assistant_listen_cb is not None and self.is_speaking_fn is not None and self.is_speaking_fn():
+                if self._assistant_listen_until > 0:
+                    self._assistant_listen_until = max(self._assistant_listen_until, time.perf_counter() + 10.0)
+
             # If in Free-Form Astro Assistant Listen Mode, decode unconstrained speech
             if time.perf_counter() < self._assistant_listen_until and self._assistant_listen_cb is not None:
                 if rec_free.AcceptWaveform(data):
                     res = json.loads(rec_free.Result())
                     spoken_prompt = res.get("text", "").strip()
-                    if len(spoken_prompt) >= 2:
+                    words_f = res.get("result", [])
+                    avg_f = (sum(float(w.get("conf", 1.0)) for w in words_f) / len(words_f)) if words_f else 1.0
+                    if len(spoken_prompt) >= 2 and avg_f >= 0.60:
                         cb = self._assistant_listen_cb
-                        if spoken_prompt.lower() in ("goodbye", "goodbye astro", "thanks astro", "thank you astro", "stop listening"):
+                        if spoken_prompt.lower() in ("goodbye", "goodbye astro", "thanks astro", "thank you astro", "stop listening", "that's all", "never mind"):
                             self.stop_assistant_listen()
                         elif not getattr(self, "_assistant_continuous", False):
                             self._assistant_listen_until = 0.0
                             self._assistant_listen_cb = None
                         else:
                             self._assistant_listen_until = time.perf_counter() + 14.0
-                        self._play_confirm_beep()
                         rec.Reset()
                         rec_free.Reset()
                         try:
@@ -1171,6 +1177,35 @@ class KinectVoiceCommandEngine:
                         self.on_partial(f'🎙️ Dictating to Antigravity: "{part}..."')
                 continue
 
+            # Run unconstrained recognizer in parallel for one-breath "Hey Astro, <question>"
+            free_handled = False
+            if rec_free.AcceptWaveform(data):
+                f_res = json.loads(rec_free.Result())
+                f_text = f_res.get("text", "").strip().lower()
+                f_words = f_res.get("result", [])
+                f_conf = (sum(float(w.get("conf", 1.0)) for w in f_words) / len(f_words)) if f_words else 0.0
+                if f_text and f_conf >= self.min_word_conf:
+                    wake_words = self.get_active_wake_words()
+                    matched_w = next((w for w in wake_words if re.search(rf"\b{re.escape(w)}\b", f_text)), "")
+                    if matched_w:
+                        cmd_q = f_text
+                        for w in wake_words:
+                            cmd_q = re.sub(rf"\bhey\s+{re.escape(w)}\b", " ", cmd_q)
+                            cmd_q = re.sub(rf"\b{re.escape(w)}\b", " ", cmd_q)
+                        cmd_q = re.sub(r"\s+", " ", cmd_q).strip()
+                        if cmd_q and len(cmd_q.split()) >= 2:
+                            if self._match_and_dispatch(f_text, allow_app_launch=True):
+                                rec.Reset()
+                                free_handled = True
+                            else:
+                                self._wake_window_until = 0.0
+                                self.on_command(f"assistant_query:{cmd_q}", f_text)
+                                rec.Reset()
+                                free_handled = True
+
+            if free_handled:
+                continue
+
             if rec.AcceptWaveform(data):
                 res = json.loads(rec.Result())
                 text = res.get("text", "").strip()
@@ -1181,7 +1216,8 @@ class KinectVoiceCommandEngine:
                         min_req = 0.78 if len(words) == 1 else self.min_word_conf
                         if avg_conf < min_req:
                             continue
-                    self._match_and_dispatch(text, allow_app_launch=True)
+                    if self._match_and_dispatch(text, allow_app_launch=True):
+                        rec_free.Reset()
             else:
                 part = json.loads(rec.PartialResult()).get("partial", "")
                 if part:

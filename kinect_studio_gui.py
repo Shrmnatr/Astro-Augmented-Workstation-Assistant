@@ -47,6 +47,7 @@ from astro_assistant import (
     clone_elevenlabs_voice,
     list_elevenlabs_voices,
     load_assistant_settings,
+    play_robot_sfx,
     save_assistant_settings,
 )
 from voice_command_engine import (
@@ -3252,10 +3253,12 @@ class KinectStudioGUI:
         if atype == "open_url":
             url = str(act.get("url", "")).strip()
             if url:
+                play_robot_sfx("open")
                 self.root.after(0, lambda u=url: webbrowser.open(u))
         elif atype == "open_app":
             target = str(act.get("target", "")).strip()
             if target and self.voice_engine is not None:
+                play_robot_sfx("open")
                 self.root.after(0, lambda t=target: self.voice_engine.app_launcher.resolve_and_launch(t))
         elif atype == "set_reminder":
             secs = max(1, int(act.get("seconds", 60)))
@@ -4098,15 +4101,76 @@ class KinectStudioGUI:
     # =========================================================================
     # VOICE COMMAND DISPATCHER
     # =========================================================================
+    def _ask_astro_voice_async(self, query: str):
+        q = (query or "").strip()
+        if not q:
+            return
+        self.astro_thinking = True
+        self.voice_last_heard_var.set(f'💬 Astro thinking: "{q}"')
+        self.status_bar_lbl.config(text=f'Astro thinking: "{q}"', fg="#4D8DFF")
+
+        def _w():
+            try:
+                reply, _actions = self.astro_assistant.ask(q, on_action=self._run_astro_action)
+                def _ok():
+                    self.astro_thinking = False
+                    self.voice_toast_text = f"ASTRO: {reply[:44]}"
+                    self.voice_toast_until = time.perf_counter() + 3.5
+                    self.status_bar_lbl.config(text=f"Astro: {reply}", fg="#34D399")
+                    if self.voice_responder is not None and reply:
+                        self.voice_responder.speak(reply)
+                self.root.after(0, _ok)
+            except Exception as exc:
+                err = str(exc)
+                def _err():
+                    self.astro_thinking = False
+                    play_robot_sfx("error")
+                    self.status_bar_lbl.config(text=f"Astro error: {err[:90]}", fg="#FF7A2F")
+                self.root.after(0, _err)
+
+        threading.Thread(target=_w, daemon=True).start()
+
+    def _handle_alexa_voice_turn(self, spoken_text: str):
+        txt = (spoken_text or "").strip()
+        if not txt:
+            return
+        low = txt.lower()
+        if low in ("goodbye", "goodbye astro", "thanks astro", "thank you astro", "stop listening", "that's all", "never mind"):
+            play_robot_sfx("close")
+            if self.voice_responder is not None:
+                self.voice_responder.speak("Anytime!")
+            self.status_bar_lbl.config(text="Astro standing by.", fg="#9AA1AB")
+            return
+        if self.voice_engine is not None and self.voice_engine._match_and_dispatch(txt, allow_app_launch=True):
+            return
+        self._ask_astro_voice_async(txt)
+
     def _execute_voice_command(self, action_id: str, spoken_phrase: str):
         if action_id == "wake_listening":
-            msg = f"🟢 Wake word '{spoken_phrase.upper()}' — Listening for command (6s)..."
+            msg = f"🟢 Wake word '{spoken_phrase.upper()}' — Listening (Alexa mode)..."
             self.voice_last_heard_var.set(msg)
             self.voice_toast_text = f"WAKE: {spoken_phrase.upper()}"
-            self.voice_toast_until = time.perf_counter() + 3.0
+            self.voice_toast_until = time.perf_counter() + 3.5
             self.status_bar_lbl.config(text=msg, fg="#4D8DFF")
+            play_robot_sfx("wake")
             if self.voice_responder is not None:
                 self.voice_responder.play_wake_response("Yes?")
+            if self.voice_engine is not None:
+                self.voice_engine.start_assistant_listen(
+                    lambda s: self.root.after(0, lambda sp=s: self._handle_alexa_voice_turn(sp)),
+                    timeout_sec=14.0,
+                    continuous=True,
+                )
+            return
+        if action_id.startswith("assistant_query:"):
+            q = action_id.split("assistant_query:", 1)[1].strip()
+            self._ask_astro_voice_async(q)
+            if self.voice_engine is not None:
+                self.voice_engine.start_assistant_listen(
+                    lambda s: self.root.after(0, lambda sp=s: self._handle_alexa_voice_turn(sp)),
+                    timeout_sec=14.0,
+                    continuous=True,
+                )
             return
         label = action_id
         spoken_reply = ""
@@ -4114,10 +4178,12 @@ class KinectStudioGUI:
             app_name = action_id.split("app_launched:", 1)[1]
             label = f"Launched Application: {app_name}"
             spoken_reply = f"Opening {app_name}"
+            play_robot_sfx("open")
         elif action_id.startswith("app_closed:"):
             app_name = action_id.split("app_closed:", 1)[1]
             label = f"Closed Application: {app_name}"
             spoken_reply = f"Closing {app_name}"
+            play_robot_sfx("close")
         elif action_id.startswith("ctx_executed:"):
             ctx_lbl = action_id.split("ctx_executed:", 1)[1]
             label = f"[{self.hm_engine.current_app if self.hm_engine else 'App'}] {ctx_lbl}"
