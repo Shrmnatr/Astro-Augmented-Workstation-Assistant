@@ -76,7 +76,7 @@ class KinectStudioGUI:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Astro — Augmented Workstation Assistant by Astraxis Labs")
+        self.root.title("Astro — Augmented Workstation Assistant by Astraxis Labs™")
         ico_path = os.path.join(RESOURCE_DIR, "assets", "astro-bot.ico")
         if os.path.exists(ico_path):
             try:
@@ -391,7 +391,7 @@ class KinectStudioGUI:
 
         tk.Label(
             top_bar,
-            text="ASTRO — AUGMENTED WORKSTATION ASSISTANT • ASTRAXIS LABS",
+            text="ASTRO™ — AUGMENTED WORKSTATION ASSISTANT • ASTRAXIS LABS™",
             font=("Segoe UI", 11, "bold"),
             fg="#4D8DFF",
             bg="#15171B",
@@ -399,7 +399,7 @@ class KinectStudioGUI:
 
         tk.Button(
             top_bar,
-            text="💬 Ask Astro (Ctrl+Alt+A)",
+            text="💬 Ask Astro™ (Ctrl+Alt+A)",
             command=self._open_astro_assistant,
             bg="#1A1D23",
             fg="#4D8DFF",
@@ -2971,7 +2971,7 @@ class KinectStudioGUI:
 
         title_lbl = tk.Label(
             hdr,
-            text="ASTRO MICRO",
+            text="ASTRO™ MICRO",
             bg="#15171B",
             fg="#4D8DFF",
             font=("Segoe UI", 8, "bold"),
@@ -3178,8 +3178,8 @@ class KinectStudioGUI:
                 "• 80 Hz High-Pass strips fan/AC hum automatically.",
             ),
             "Voice": (
-                "Astro Voice Assistant Guide",
-                "• Say 'Hey Astro' when the app is closed to launch Astro 24/7.\n"
+                "Astro™ Voice Assistant Guide",
+                "• Say 'Hey Astro' when the app is closed to launch Astro™ 24/7.\n"
                 "• Say 'Astro <command>' (e.g., 'Astro open solidworks', 'Astro save', 'Astro close cursor').\n"
                 "• Say 'Goodbye Astro' to save settings and close.\n"
                 "• Pick a Windows voice or custom .WAV clip under Voice Reply, or click ➕ New Voice Command.",
@@ -3200,15 +3200,15 @@ class KinectStudioGUI:
         title_txt, body_txt = next(
             (v for k, v in guides.items() if k.lower() in topic.lower()),
             (
-                "Astro Workstation Help",
-                "• Say 'Hey Astro' to wake Astro from the desktop or issue commands.\n"
+                "Astro™ Workstation Help",
+                "• Say 'Hey Astro' to wake Astro™ from the desktop or issue commands.\n"
                 "• Use Hand Mouse for touchless cursor, pinch clicks, and app-aware gestures.\n"
-                "• Click Astro anytime on any screen for tips on that section.",
+                "• Click Astro™ anytime on any screen for tips on that section.",
             ),
         )
 
         dlg = tk.Toplevel(self.root)
-        dlg.title(f"Ask Astro — {title_txt}")
+        dlg.title(f"Ask Astro™ — {title_txt}")
         dlg.configure(bg="#0B0C0E")
         dlg.geometry("500x360")
         dlg.transient(self.root)
@@ -3222,7 +3222,7 @@ class KinectStudioGUI:
         AstroBotCanvas(hdr, width=112, height=76, bg="#15171B", bob_px=3.0).pack(side=tk.LEFT, padx=(0, 12))
         tbox = tk.Frame(hdr, bg="#15171B")
         tbox.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(tbox, text="ASTRO HELP BOT", font=("Consolas", 8, "bold"), fg="#4D8DFF", bg="#15171B").pack(anchor="w")
+        tk.Label(tbox, text="ASTRO™ HELP BOT", font=("Consolas", 8, "bold"), fg="#4D8DFF", bg="#15171B").pack(anchor="w")
         tk.Label(tbox, text=title_txt, font=("Segoe UI", 12, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
 
         txt_box = tk.Frame(card, bg="#1A1D23", highlightbackground="#2B2F36", highlightthickness=1, padx=12, pady=10)
@@ -3262,11 +3262,11 @@ class KinectStudioGUI:
                 self.root.after(0, lambda t=target: self.voice_engine.app_launcher.resolve_and_launch(t))
         elif atype == "set_reminder":
             secs = max(1, int(act.get("seconds", 60)))
-            msg = str(act.get("message", "Reminder from Astro"))
+            msg = str(act.get("message", "Reminder from Astro™"))
             def _fire():
                 if self.voice_responder is not None:
                     self.voice_responder.speak(f"Reminder: {msg}")
-                messagebox.showinfo("Astro Reminder", msg, parent=self.root)
+                messagebox.showinfo("Astro™ Reminder", msg, parent=self.root)
             self.root.after(secs * 1000, _fire)
         elif atype == "ws_command":
             cmd = str(act.get("action", "")).lower()
@@ -3299,7 +3299,7 @@ class KinectStudioGUI:
 
         dlg = tk.Toplevel(self.root)
         self._astro_dlg = dlg
-        dlg.title("Astro — Digital Assistant & ElevenLabs Voice")
+        dlg.title("Astro™ — Digital Assistant & ElevenLabs Voice")
         dlg.configure(bg="#0B0C0E")
         dlg.geometry("760x660")
         dlg.transient(self.root)
@@ -3328,7 +3328,7 @@ class KinectStudioGUI:
         bot.pack(side=tk.LEFT, padx=(0, 12))
         hdr_info = tk.Frame(hdr, bg="#15171B")
         hdr_info.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(hdr_info, text="ASTRO DIGITAL ASSISTANT", font=("Segoe UI", 13, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
+        tk.Label(hdr_info, text="ASTRO™ DIGITAL ASSISTANT", font=("Segoe UI", 13, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
         status_var = tk.StringVar(value=f"Brain: {cfg.get('llm_provider','gemini').upper()}  |  Voice: {'ElevenLabs' if cfg.get('use_elevenlabs') and cfg.get('elevenlabs_voice_id') else 'Windows SAPI5'}")
         tk.Label(hdr_info, textvariable=status_var, font=("Consolas", 8, "bold"), fg="#4D8DFF", bg="#15171B").pack(anchor="w", pady=(2, 0))
         self._make_action_btn(hdr, "❓ Page Guide", self._show_astro_help, "#1A1D23", "#9AA1AB").pack(side=tk.RIGHT, padx=4)
@@ -3368,9 +3368,9 @@ class KinectStudioGUI:
             log.configure(state=tk.DISABLED)
 
         for msg in self.astro_assistant.history:
-            _append("You" if msg["role"] == "user" else "Astro", msg["text"], "user" if msg["role"] == "user" else "astro")
+            _append("You" if msg["role"] == "user" else "Astro™", msg["text"], "user" if msg["role"] == "user" else "astro")
         if not self.astro_assistant.history:
-            _append("Astro", "Hey! I'm Astro. Ask me anything, have me open apps or URLs, take notes, set reminders, or control your workstation.", "astro")
+            _append("Astro™", "Hey! I'm Astro™. Ask me anything, have me open apps or URLs, take notes, set reminders, or control your workstation.", "astro")
 
         input_row = tk.Frame(chat_tab, bg="#15171B")
         input_row.pack(fill=tk.X)
@@ -3400,7 +3400,7 @@ class KinectStudioGUI:
             _append("You", f"{'[Screen Attached] ' if image_b64 else ''}{q}", "user")
             self.astro_thinking = True
             bot.set_expression("focused", 0.0)
-            status_var.set("Astro is thinking...")
+            status_var.set("Astro™ is thinking...")
 
             def _worker():
                 try:
@@ -3410,7 +3410,7 @@ class KinectStudioGUI:
                         bot.set_expression("happy", 2.2)
                         status_var.set("Listening (Hands-Free)..." if hands_free_var.get() else "Ready")
                         if dlg.winfo_exists():
-                            _append("Astro", reply, "astro")
+                            _append("Astro™", reply, "astro")
                             if actions:
                                 _append("", f"[Executed: {', '.join(str(a.get('type','action')) for a in actions)}]", "meta")
                         if self.voice_responder is not None and reply:
@@ -3441,7 +3441,7 @@ class KinectStudioGUI:
                 return
             cont = bool(hands_free_var.get())
             bot.set_expression("curious", 0.0)
-            status_var.set("🎙️ Hands-Free Conversation Active (say 'goodbye' to stop)" if cont else "🎙️ Listening — speak to Astro now...")
+            status_var.set("🎙️ Hands-Free Conversation Active (say 'goodbye' to stop)" if cont else "🎙️ Listening — speak to Astro™ now...")
             self.voice_engine.start_assistant_listen(
                 lambda spoken: self.root.after(0, lambda s=spoken: _send_prompt(s)),
                 timeout_sec=14.0 if cont else 12.0,
@@ -3637,7 +3637,7 @@ class KinectStudioGUI:
 
         btn_cfg = tk.Frame(cfg_tab, bg="#15171B")
         btn_cfg.pack(fill=tk.X, pady=(6, 0))
-        self._make_action_btn(btn_cfg, "🔊 Test Astro Voice", _test_voice, "#1A1D23", "#34D399").pack(side=tk.LEFT)
+        self._make_action_btn(btn_cfg, "🔊 Test Astro™ Voice", _test_voice, "#1A1D23", "#34D399").pack(side=tk.LEFT)
         self._make_action_btn(btn_cfg, "💾 Save Voice & Brain Settings", _save_cfg, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
 
     def _apply_quick_mode(self, mode: str):
@@ -3704,13 +3704,13 @@ class KinectStudioGUI:
                 def _ui():
                     if info["has_update"]:
                         if messagebox.askyesno(
-                            "Astro Update Available",
-                            f"Astro v{info['latest_version']} is available (you have v{info['current_version']}).\n\nDownload the new Windows installer now?",
+                            "Astro™ Update Available",
+                            f"Astro™ v{info['latest_version']} is available (you have v{info['current_version']}).\n\nDownload the new Windows installer now?",
                             parent=self.root,
                         ):
                             webbrowser.open(info["download_url"])
                     else:
-                        self.status_bar_lbl.config(text=f"Astro v{APP_VERSION} is up to date", fg="#34D399")
+                        self.status_bar_lbl.config(text=f"Astro™ v{APP_VERSION} is up to date", fg="#34D399")
                         messagebox.showinfo("Up to Date", f"You are running the latest version (v{APP_VERSION}).", parent=self.root)
                 self.root.after(0, _ui)
             except Exception as exc:
@@ -3721,7 +3721,7 @@ class KinectStudioGUI:
     def _show_onboarding_wizard(self):
         cfg = load_assistant_settings()
         wiz = tk.Toplevel(self.root)
-        wiz.title("Welcome to Astro — Quick Setup Wizard")
+        wiz.title("Welcome to Astro™ — Quick Setup Wizard")
         wiz.configure(bg="#0B0C0E")
         wiz.geometry("600x540")
         wiz.transient(self.root)
@@ -3741,7 +3741,7 @@ class KinectStudioGUI:
         AstroBotCanvas(hdr, width=108, height=70, bg="#15171B", bob_px=3.0).pack(side=tk.LEFT, padx=(0, 12))
         ht = tk.Frame(hdr, bg="#15171B")
         ht.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        tk.Label(ht, text="WELCOME TO ASTRO", font=("Segoe UI", 14, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
+        tk.Label(ht, text="WELCOME TO ASTRO™", font=("Segoe UI", 14, "bold"), fg="#FFFFFF", bg="#15171B").pack(anchor="w")
         tk.Label(ht, text="Works with any USB Webcam & Mic — Kinect / RealSense optional", font=("Segoe UI", 9), fg="#4D8DFF", bg="#15171B").pack(anchor="w")
 
         # Step 1: Hardware
@@ -3767,7 +3767,7 @@ class KinectStudioGUI:
         self._make_action_btn(kr, "Get Free Gemini Key", lambda: webbrowser.open("https://aistudio.google.com/apikey"), "#1A1D23", "#4D8DFF").pack(side=tk.LEFT)
 
         # Step 3: Voice
-        s3 = tk.LabelFrame(card, text=" 3. Astro's Voice ", bg="#15171B", fg="#FFB347", font=("Segoe UI", 9, "bold"), padx=10, pady=6)
+        s3 = tk.LabelFrame(card, text=" 3. Astro™'s Voice ", bg="#15171B", fg="#FFB347", font=("Segoe UI", 9, "bold"), padx=10, pady=6)
         s3.pack(fill=tk.X, pady=(0, 10))
         el_k = tk.StringVar(value=cfg.get("elevenlabs_api_key", ""))
         el_v = tk.StringVar(value=cfg.get("elevenlabs_voice_id", ""))
@@ -3809,7 +3809,7 @@ class KinectStudioGUI:
         br = tk.Frame(card, bg="#15171B")
         br.pack(fill=tk.X)
         self._make_action_btn(br, "Skip for Now", _finish, "#1A1D23", "#9AA1AB").pack(side=tk.LEFT)
-        self._make_action_btn(br, "Save & Start Using Astro", _finish, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
+        self._make_action_btn(br, "Save & Start Using Astro™", _finish, "#4D8DFF", "#FFFFFF").pack(side=tk.RIGHT)
 
     def _toggle_cam_advanced(self):
         self._cam_adv_open = not self._cam_adv_open
@@ -4106,17 +4106,17 @@ class KinectStudioGUI:
         if not q:
             return
         self.astro_thinking = True
-        self.voice_last_heard_var.set(f'💬 Astro thinking: "{q}"')
-        self.status_bar_lbl.config(text=f'Astro thinking: "{q}"', fg="#4D8DFF")
+        self.voice_last_heard_var.set(f'💬 Astro™ thinking: "{q}"')
+        self.status_bar_lbl.config(text=f'Astro™ thinking: "{q}"', fg="#4D8DFF")
 
         def _w():
             try:
                 reply, _actions = self.astro_assistant.ask(q, on_action=self._run_astro_action)
                 def _ok():
                     self.astro_thinking = False
-                    self.voice_toast_text = f"ASTRO: {reply[:44]}"
+                    self.voice_toast_text = f"ASTRO™: {reply[:44]}"
                     self.voice_toast_until = time.perf_counter() + 3.5
-                    self.status_bar_lbl.config(text=f"Astro: {reply}", fg="#34D399")
+                    self.status_bar_lbl.config(text=f"Astro™: {reply}", fg="#34D399")
                     if self.voice_responder is not None and reply:
                         self.voice_responder.speak(reply)
                 self.root.after(0, _ok)
@@ -4125,7 +4125,7 @@ class KinectStudioGUI:
                 def _err():
                     self.astro_thinking = False
                     play_robot_sfx("error")
-                    self.status_bar_lbl.config(text=f"Astro error: {err[:90]}", fg="#FF7A2F")
+                    self.status_bar_lbl.config(text=f"Astro™ error: {err[:90]}", fg="#FF7A2F")
                 self.root.after(0, _err)
 
         threading.Thread(target=_w, daemon=True).start()
@@ -4139,7 +4139,7 @@ class KinectStudioGUI:
             play_robot_sfx("close")
             if self.voice_responder is not None:
                 self.voice_responder.speak("Anytime!")
-            self.status_bar_lbl.config(text="Astro standing by.", fg="#9AA1AB")
+            self.status_bar_lbl.config(text="Astro™ standing by.", fg="#9AA1AB")
             return
         if self.voice_engine is not None and self.voice_engine._match_and_dispatch(txt, allow_app_launch=True):
             return
@@ -4373,9 +4373,9 @@ class KinectStudioGUI:
             self._reset_defaults()
             label = "Reset All Studio Controls"
         elif action_id == "app_exit":
-            label = "Goodbye — Shutting Down Astro"
-            self.voice_last_heard_var.set("👋 Goodbye — Shutting down Astro...")
-            self.status_bar_lbl.config(text="👋 Goodbye — Saving settings & closing Astro...", fg="#FFCC66")
+            label = "Goodbye — Shutting Down Astro™"
+            self.voice_last_heard_var.set("👋 Goodbye — Shutting down Astro™...")
+            self.status_bar_lbl.config(text="👋 Goodbye — Saving settings & closing Astro™...", fg="#FFCC66")
             if self.voice_responder is not None:
                 self.voice_responder.speak("Goodbye")
             self.root.after(800, self._on_close)
@@ -4653,7 +4653,7 @@ def show_astro_splash(root: tk.Tk) -> bool:
     root.withdraw()
 
     splash = tk.Toplevel(root)
-    splash.title("Astro — Augmented Workstation Assistant | Astraxis Labs")
+    splash.title("Astro — Augmented Workstation Assistant | Astraxis Labs™")
     splash.configure(bg="#0B0C0E")
     splash.resizable(False, False)
     sw, sh = 480, 470
@@ -4684,7 +4684,7 @@ def show_astro_splash(root: tk.Tk) -> bool:
 
     tk.Label(
         card,
-        text="ASTRO",
+        text="ASTRO™",
         font=("Segoe UI", 24, "bold"),
         fg="#FFFFFF",
         bg="#15171B",
@@ -4708,12 +4708,13 @@ def show_astro_splash(root: tk.Tk) -> bool:
             pil_logo.thumbnail((190, 42), Image.LANCZOS)
             splash._logo_img = ImageTk.PhotoImage(pil_logo)
             tk.Label(by_row, image=splash._logo_img, bg="#15171B").pack(side=tk.LEFT)
+            tk.Label(by_row, text="™", font=("Segoe UI", 8), fg="#9AA1AB", bg="#15171B").pack(side=tk.LEFT, padx=(2, 0))
         except Exception:
-            tk.Label(by_row, text="ASTRAXIS | LABS", font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#15171B").pack(
+            tk.Label(by_row, text="ASTRAXIS | LABS™", font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#15171B").pack(
                 side=tk.LEFT
             )
     else:
-        tk.Label(by_row, text="ASTRAXIS | LABS", font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#15171B").pack(
+        tk.Label(by_row, text="ASTRAXIS | LABS™", font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#15171B").pack(
             side=tk.LEFT
         )
 

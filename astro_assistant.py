@@ -371,7 +371,7 @@ class AstroAssistant:
     def _call_gemini(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         key = (self.settings.get("gemini_api_key") or "").strip()
         if not key:
-            raise ValueError("Gemini API key is not configured. Open Astro Settings to add it.")
+            raise ValueError("Gemini API key is not configured. Open Astro™ Settings to add it.")
         model = (self.settings.get("gemini_model") or "gemini-3.5-flash-lite").strip()
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
 
@@ -416,7 +416,7 @@ class AstroAssistant:
     def _call_grok(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         key = (self.settings.get("grok_api_key") or "").strip()
         if not key:
-            raise ValueError("Grok (xAI) API key is not configured. Open Astro Settings to add it.")
+            raise ValueError("Grok (xAI) API key is not configured. Open Astro™ Settings to add it.")
         model = (self.settings.get("grok_model") or "grok-3-mini").strip()
         api_msgs = self._build_openai_messages(messages, image_b64=image_b64)
 
@@ -484,7 +484,7 @@ class AstroAssistant:
     def _call_anthropic(self, messages: List[Dict[str, str]], image_b64: Optional[str] = None) -> str:
         key = (self.settings.get("anthropic_api_key") or "").strip()
         if not key:
-            raise ValueError("Anthropic API key is not configured. Open Astro Settings to add it.")
+            raise ValueError("Anthropic API key is not configured. Open Astro™ Settings to add it.")
         model = (self.settings.get("anthropic_model") or "claude-sonnet-4-20250514").strip()
 
         ant_msgs = []

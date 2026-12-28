@@ -1156,7 +1156,7 @@ class KinectVoiceCommandEngine:
                 else:
                     part = json.loads(rec_free.PartialResult()).get("partial", "").strip()
                     if part and self.on_partial is not None:
-                        self.on_partial(f'🎙️ Astro listening: "{part}..."')
+                        self.on_partial(f'🎙️ Astro™ listening: "{part}..."')
                 continue
 
             # If in Free-Form Antigravity Dictation Mode, decode unconstrained speech

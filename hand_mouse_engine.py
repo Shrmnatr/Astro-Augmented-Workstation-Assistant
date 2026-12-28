@@ -958,7 +958,7 @@ class HandMouseOverlay:
         L, T, R, B = bounds
         self.ox, self.oy = L, T
         self.win = tk.Toplevel(master_root)
-        self.win.title("Astro Overlay")
+        self.win.title("Astro™ Overlay")
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.configure(bg=self.KEY)
