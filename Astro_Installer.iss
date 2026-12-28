@@ -2,7 +2,7 @@
 #define MyAppName "Astro™ - Augmented Workstation Assistant"
 #define MyAppShortName "Astro"
 #define MyAppVersion "1.1.0"
-#define MyAppPublisher "Astraxis Labs™"
+#define MyAppPublisher "Astraxis Labs"
 #define MyAppExeName "Astro.exe"
 
 [Setup]
