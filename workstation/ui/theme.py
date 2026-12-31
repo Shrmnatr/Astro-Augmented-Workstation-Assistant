@@ -1,33 +1,30 @@
 # -*- coding: utf-8 -*-
 """
 workstation/ui/theme.py
-Commercial-grade dark studio Qt stylesheet for Augmented Workstation v2.
-Clean spacing, rounded surfaces, accessible contrast, and crisp sliders.
+Authentic Astraxis Labs carbon-dark studio palette (matching the original
+Augmented Workstation aesthetic: #0B0C0E bg, #15171B panels, #1A1D23 controls,
+#2B2F36 crisp borders, #4D8DFF Datum Blue accent, Consolas telemetry accents).
 """
 
 PALETTE = {
-    "bg": "#0A0C10",
-    "sidebar": "#101319",
-    "surface": "#151922",
-    "surface_alt": "#1C2230",
-    "border": "#262E3F",
-    "border_hover": "#3A4761",
-    "text": "#F2F5F9",
-    "text_muted": "#8B95A7",
+    "bg": "#0B0C0E",
+    "surface": "#15171B",
+    "surface_alt": "#1A1D23",
+    "border": "#2B2F36",
+    "border_hover": "#3D444E",
+    "text": "#ECEEF0",
+    "text_bright": "#FFFFFF",
+    "text_muted": "#9AA1AB",
     "accent": "#4D8DFF",
-    "accent_hover": "#669EFF",
-    "accent_dim": "rgba(77, 141, 255, 0.16)",
+    "accent_hover": "#2563EB",
     "ok": "#34D399",
-    "ok_dim": "rgba(52, 211, 153, 0.15)",
-    "warn": "#FF8C42",
-    "warn_dim": "rgba(255, 140, 66, 0.15)",
-    "danger": "#F87171",
+    "warn": "#FF7A2F",
 }
 
 STYLESHEET = f"""
 * {{
-    font-family: "Segoe UI", "Inter", sans-serif;
-    font-size: 13px;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 12px;
     color: {PALETTE["text"]};
 }}
 
@@ -35,122 +32,83 @@ QMainWindow, QDialog {{
     background-color: {PALETTE["bg"]};
 }}
 
-QWidget#Sidebar {{
-    background-color: {PALETTE["sidebar"]};
-    border-right: 1px solid {PALETTE["border"]};
-}}
-
 QWidget#TopBar {{
-    background-color: {PALETTE["sidebar"]};
+    background-color: {PALETTE["surface"]};
     border-bottom: 1px solid {PALETTE["border"]};
 }}
 
-QFrame#Card {{
+QFrame#Panel {{
     background-color: {PALETTE["surface"]};
     border: 1px solid {PALETTE["border"]};
-    border-radius: 12px;
+    border-radius: 6px;
 }}
 
-QFrame#Card:hover {{
-    border-color: {PALETTE["border_hover"]};
-}}
-
-QFrame#ProfileCard {{
+QFrame#Card {{
     background-color: {PALETTE["surface_alt"]};
     border: 1px solid {PALETTE["border"]};
-    border-radius: 10px;
-}}
-
-QFrame#ProfileCard[active="true"] {{
-    background-color: {PALETTE["accent_dim"]};
-    border: 1px solid {PALETTE["accent"]};
-}}
-
-QFrame#ProfileCard:hover {{
-    border-color: {PALETTE["accent"]};
-}}
-
-QLabel#PageTitle {{
-    font-size: 20px;
-    font-weight: 700;
-    color: {PALETTE["text"]};
+    border-radius: 6px;
 }}
 
 QLabel#SectionTitle {{
-    font-size: 11px;
+    font-family: "Consolas", "Segoe UI", monospace;
+    font-size: 10px;
     font-weight: 700;
-    color: {PALETTE["text_muted"]};
-    letter-spacing: 1px;
+    color: {PALETTE["accent"]};
+    letter-spacing: 0.8px;
 }}
 
 QLabel#Muted {{
-    font-size: 12px;
+    font-size: 11px;
     color: {PALETTE["text_muted"]};
 }}
 
-QLabel#Badge {{
-    background-color: {PALETTE["surface_alt"]};
-    border: 1px solid {PALETTE["border"]};
-    border-radius: 999px;
-    padding: 4px 10px;
+QLabel#Telemetry {{
+    font-family: "Consolas", monospace;
     font-size: 11px;
-    font-weight: 600;
     color: {PALETTE["text_muted"]};
 }}
 
-QLabel#BadgeOk {{
-    background-color: {PALETTE["ok_dim"]};
-    border: 1px solid {PALETTE["ok"]};
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-size: 11px;
-    font-weight: 600;
-    color: {PALETTE["ok"]};
-}}
-
-QLabel#BadgeWarn {{
-    background-color: {PALETTE["warn_dim"]};
-    border: 1px solid {PALETTE["warn"]};
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-size: 11px;
-    font-weight: 600;
-    color: {PALETTE["warn"]};
-}}
-
-QPushButton#NavBtn {{
-    background-color: transparent;
+QTabWidget::pane {{
     border: none;
-    border-radius: 8px;
-    padding: 10px 14px;
-    text-align: left;
-    font-size: 13px;
-    font-weight: 600;
-    color: {PALETTE["text_muted"]};
-}}
-
-QPushButton#NavBtn:hover {{
     background-color: {PALETTE["surface"]};
-    color: {PALETTE["text"]};
 }}
 
-QPushButton#NavBtn:checked {{
-    background-color: {PALETTE["accent_dim"]};
-    color: {PALETTE["accent"]};
-    border-left: 3px solid {PALETTE["accent"]};
+QTabBar::tab {{
+    background-color: {PALETTE["surface_alt"]};
+    color: #B8C4D8;
+    padding: 8px 11px;
+    margin-right: 2px;
+    border: 1px solid {PALETTE["border"]};
+    border-bottom: none;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+}}
+
+QTabBar::tab:selected {{
+    background-color: {PALETTE["accent"]};
+    color: #FFFFFF;
+    border-color: {PALETTE["accent"]};
+}}
+
+QTabBar::tab:hover:!selected {{
+    background-color: #232830;
+    color: #FFFFFF;
 }}
 
 QPushButton {{
     background-color: {PALETTE["surface_alt"]};
     border: 1px solid {PALETTE["border"]};
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-weight: 600;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 700;
     color: {PALETTE["text"]};
 }}
 
 QPushButton:hover {{
-    background-color: #242C3D;
+    background-color: #242933;
     border-color: {PALETTE["border_hover"]};
 }}
 
@@ -164,51 +122,48 @@ QPushButton#PrimaryBtn:hover {{
     background-color: {PALETTE["accent_hover"]};
 }}
 
-QPushButton#SuccessBtn {{
-    background-color: {PALETTE["ok_dim"]};
-    border: 1px solid {PALETTE["ok"]};
-    color: {PALETTE["ok"]};
+QPushButton#PresetBtn {{
+    background-color: {PALETTE["surface_alt"]};
+    border: 1px solid {PALETTE["border"]};
+    padding: 5px 9px;
+    font-size: 11px;
 }}
 
-QPushButton#WarnBtn {{
-    background-color: {PALETTE["warn_dim"]};
-    border: 1px solid {PALETTE["warn"]};
-    color: {PALETTE["warn"]};
+QPushButton#PresetBtn[active="true"] {{
+    background-color: {PALETTE["accent"]};
+    border-color: {PALETTE["accent"]};
+    color: #FFFFFF;
 }}
 
 QComboBox, QLineEdit, QSpinBox {{
     background-color: {PALETTE["bg"]};
     border: 1px solid {PALETTE["border"]};
-    border-radius: 8px;
-    padding: 7px 10px;
-    color: {PALETTE["text"]};
+    border-radius: 4px;
+    padding: 5px 8px;
+    color: {PALETTE["text_bright"]};
 }}
 
 QComboBox:hover, QLineEdit:hover, QSpinBox:hover {{
-    border-color: {PALETTE["border_hover"]};
-}}
-
-QComboBox::drop-down {{
-    border: none;
-    width: 24px;
+    border-color: {PALETTE["accent"]};
 }}
 
 QComboBox QAbstractItemView {{
     background-color: {PALETTE["surface"]};
     border: 1px solid {PALETTE["border"]};
-    selection-background-color: {PALETTE["accent_dim"]};
-    selection-color: {PALETTE["text"]};
+    selection-background-color: {PALETTE["accent"]};
+    selection-color: #FFFFFF;
 }}
 
 QCheckBox {{
-    spacing: 8px;
+    spacing: 7px;
     color: {PALETTE["text"]};
+    font-size: 11px;
 }}
 
 QCheckBox::indicator {{
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
     border: 1px solid {PALETTE["border_hover"]};
     background-color: {PALETTE["bg"]};
 }}
@@ -219,23 +174,23 @@ QCheckBox::indicator:checked {{
 }}
 
 QSlider::groove:horizontal {{
-    height: 5px;
+    height: 4px;
     background: {PALETTE["surface_alt"]};
-    border-radius: 3px;
+    border-radius: 2px;
 }}
 
 QSlider::sub-page:horizontal {{
     background: {PALETTE["accent"]};
-    border-radius: 3px;
+    border-radius: 2px;
 }}
 
 QSlider::handle:horizontal {{
     background: #FFFFFF;
-    border: 2px solid {PALETTE["accent"]};
-    width: 14px;
-    height: 14px;
-    margin: -6px 0;
-    border-radius: 8px;
+    border: 1px solid {PALETTE["accent"]};
+    width: 12px;
+    height: 12px;
+    margin: -5px 0;
+    border-radius: 6px;
 }}
 
 QScrollArea {{
@@ -245,34 +200,33 @@ QScrollArea {{
 
 QScrollBar:vertical {{
     background: transparent;
-    width: 8px;
-    margin: 2px;
+    width: 7px;
 }}
 
 QScrollBar::handle:vertical {{
     background: {PALETTE["border"]};
-    border-radius: 4px;
+    border-radius: 3px;
     min-height: 24px;
-}}
-
-QScrollBar::handle:vertical:hover {{
-    background: {PALETTE["border_hover"]};
 }}
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
 }}
 
+QSplitter::handle {{
+    background-color: {PALETTE["bg"]};
+    width: 6px;
+}}
+
 QProgressBar {{
     background-color: {PALETTE["bg"]};
     border: 1px solid {PALETTE["border"]};
-    border-radius: 4px;
+    border-radius: 3px;
     height: 8px;
-    text-align: center;
 }}
 
 QProgressBar::chunk {{
     background-color: {PALETTE["ok"]};
-    border-radius: 3px;
+    border-radius: 2px;
 }}
 """

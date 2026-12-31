@@ -195,14 +195,38 @@ class CameraManager:
             u8 = (norm * 255).astype(np.uint8)
             return cv2.applyColorMap(u8, cv2.COLORMAP_TURBO)
 
-        # Brightness, contrast, saturation, warmth
+        # ePTZ Digital Zoom / Pan / Tilt
+        zoom = float(cfg.get("zoom", 1.0))
+        if zoom > 1.01:
+            h, w = out.shape[:2]
+            cw = max(16, int(w / zoom))
+            ch = max(16, int(h / zoom))
+            pan_x = float(cfg.get("pan_x", 0.0))  # -1..1
+            tilt_y = float(cfg.get("tilt_y", 0.0))  # -1..1
+            max_dx = max(0, (w - cw) // 2)
+            max_dy = max(0, (h - ch) // 2)
+            x0 = max(0, min(w - cw, (w - cw) // 2 + int(pan_x * max_dx)))
+            y0 = max(0, min(h - ch, (h - ch) // 2 + int(tilt_y * max_dy)))
+            out = cv2.resize(out[y0 : y0 + ch, x0 : x0 + cw], (w, h), interpolation=cv2.INTER_LINEAR)
+
+        # Brightness, contrast, gamma, sharpness, saturation, warmth
         brightness = float(cfg.get("brightness", 0))
         contrast = float(cfg.get("contrast", 1.0))
+        gamma = float(cfg.get("gamma", 1.0))
+        sharpness = float(cfg.get("sharpness", 0.0))
         saturation = float(cfg.get("saturation", 1.0))
         warmth = float(cfg.get("warmth", 0))
 
         if abs(brightness) > 0.1 or abs(contrast - 1.0) > 0.01:
             out = cv2.convertScaleAbs(out, alpha=contrast, beta=brightness)
+        if abs(gamma - 1.0) > 0.02 and gamma > 0.1:
+            inv_g = 1.0 / gamma
+            lut = np.array([((i / 255.0) ** inv_g) * 255 for i in range(256)], dtype=np.uint8)
+            out = cv2.LUT(out, lut)
+        if sharpness > 1.0:
+            blur_s = cv2.GaussianBlur(out, (0, 0), 2.0)
+            amt = min(1.5, sharpness / 100.0)
+            out = cv2.addWeighted(out, 1.0 + amt, blur_s, -amt, 0)
         if abs(saturation - 1.0) > 0.02:
             hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV).astype(np.float32)
             hsv[:, :, 1] = np.clip(hsv[:, :, 1] * saturation, 0, 255)
@@ -213,8 +237,21 @@ class CameraManager:
             out[:, :, 0] = np.clip(out[:, :, 0] - int(warmth * 0.7), 0, 255)
             out = out.astype(np.uint8)
 
-        # Soft background bokeh (center oval focus when no depth, ToF mask when depth available)
-        if mode == "bokeh":
+        # Depth-keyed Green Screen / Dark Studio / Bokeh
+        cutoff = int(cfg.get("depth_cutoff_mm", 1800))
+        if mode in ("green_screen", "dark_studio") and depth_mm is not None:
+            h, w = out.shape[:2]
+            d = depth_mm
+            if cfg.get("flip_horizontal", True):
+                d = cv2.flip(d, 1)
+            if cfg.get("flip_vertical", False):
+                d = cv2.flip(d, 0)
+            d_res = cv2.resize(d, (w, h), interpolation=cv2.INTER_NEAREST)
+            mask = ((d_res > 300) & (d_res < cutoff)).astype(np.float32)
+            mask = cv2.GaussianBlur(mask, (11, 11), 0)[:, :, None]
+            bg_col = np.array([0, 200, 0] if mode == "green_screen" else [18, 20, 24], dtype=np.float32)
+            out = (out.astype(np.float32) * mask + bg_col * (1.0 - mask)).astype(np.uint8)
+        elif mode == "bokeh":
             k = max(5, int(cfg.get("bokeh_blur", 21)) | 1)
             blurred = cv2.GaussianBlur(out, (k, k), 0)
             h, w = out.shape[:2]
@@ -225,7 +262,7 @@ class CameraManager:
                 if cfg.get("flip_vertical", False):
                     d = cv2.flip(d, 0)
                 d_res = cv2.resize(d, (w, h), interpolation=cv2.INTER_NEAREST)
-                mask = ((d_res > 300) & (d_res < 1900)).astype(np.float32)
+                mask = ((d_res > 300) & (d_res < cutoff)).astype(np.float32)
                 mask = cv2.GaussianBlur(mask, (15, 15), 0)[:, :, None]
             else:
                 yy, xx = np.ogrid[:h, :w]

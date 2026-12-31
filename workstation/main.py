@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 from workstation import APP_NAME, APP_PUBLISHER
 from workstation.ui.main_window import MainWindow
+from workstation.ui.splash import SplashDialog
 from workstation.ui.theme import STYLESHEET
 
 
@@ -26,6 +27,11 @@ def main():
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_PUBLISHER)
     app.setStyleSheet(STYLESHEET)
+
+    if "--no-splash" not in sys.argv:
+        splash = SplashDialog()
+        if not splash.exec():
+            sys.exit(0)
 
     win = MainWindow(start_hardware=("--no-hw" not in sys.argv))
     win.showMaximized()
